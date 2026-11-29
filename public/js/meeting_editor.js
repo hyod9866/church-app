@@ -2476,6 +2476,7 @@ async function handleSaveMeeting() {
                 finalMemo = `__RECURRING__:${JSON.stringify(meta)}\n${memo}`;
             }
 
+            let savedMeetingId = null;
             if (isSingleOnly) {
                 let newExdates = currentMeetingData.exdates ? `${currentMeetingData.exdates},${clickedInstanceDate}` : clickedInstanceDate;
                 const parentMeta = {
@@ -2553,6 +2554,7 @@ async function handleSaveMeeting() {
                 if (!res.ok) throw new Error('모임 저장에 실패했습니다.');
                 const { id } = await res.json();
                 const mid = currentMeetingId || id;
+                savedMeetingId = currentMeetingId ? currentMeetingId : null;
 
                 const attData = Array.from(document.querySelectorAll('.attendance-row')).map(row => ({
                     member_id: parseInt(row.dataset.id),
@@ -2562,6 +2564,17 @@ async function handleSaveMeeting() {
                 // [2026-07-06] 응답 성공 여부 확인 (위와 동일한 이유)
                 const attRes = await fetch('/api/attendance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ meeting_id: mid, attendance_data: attData }) });
                 if (!attRes.ok) throw new Error('출석 기록 저장에 실패했습니다.');
+            }
+
+            // 서버 재조회(수 초 소요) 전에 달력에 저장 내용을 먼저 즉시 반영
+            if (savedMeetingId && typeof window.applyLocalMeetingUpdate === 'function') {
+                const presentCnt = document.querySelectorAll('.attendance-row[data-present="true"]').length;
+                window.applyLocalMeetingUpdate(savedMeetingId, {
+                    title,
+                    sermon_title: finalSermon,
+                    memo,
+                    attendee_count: presentCnt + (Array.isArray(extraAttendees) ? extraAttendees.filter(e => e && e.is_present).length : 0)
+                });
             }
 
             document.getElementById('meetingModal').classList.add('hidden');
@@ -2891,7 +2904,7 @@ window.openGlobalMeetingEditor = async function(id, onSave, onDelete, defaultDat
     // Fetch and populate details
     try {
         console.log("[DEBUG] openGlobalMeetingEditor - Fetching /api/meetings");
-        const res = await fetch('/api/meetings');
+        const res = await fetch('/api/meetings?_=' + Date.now(), { cache: 'no-store' });
         const rawMs = await res.json();
         console.log("[DEBUG] openGlobalMeetingEditor - Fetched meetings count:", rawMs.length);
         

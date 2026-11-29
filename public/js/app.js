@@ -316,7 +316,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 return d.toISOString().split('T')[0];
             };
             try {
-                const res = await fetch('/api/meetings');
+                const res = await fetch('/api/meetings?_=' + Date.now(), { cache: 'no-store' });
                 const rawMeetings = await res.json();
                 const meetings = rawMeetings.map(parseRecurringMetadata);
                 successCallback(meetings.map(m => {
@@ -586,6 +586,18 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
     calendar.render();
+
+    // 저장 직후 서버 재조회(수 초 소요) 전에 달력 이벤트를 먼저 즉시 갱신 (낙관적 업데이트)
+    window.applyLocalMeetingUpdate = function (id, patch) {
+        try {
+            const ev = calendar.getEventById(String(id));
+            if (!ev || !patch) return;
+            if (patch.title !== undefined) ev.setProp('title', patch.title);
+            if (patch.sermon_title !== undefined) ev.setExtendedProp('sermon_title', patch.sermon_title || '');
+            if (patch.attendee_count !== undefined) ev.setExtendedProp('attendee_count', patch.attendee_count);
+            if (patch.memo !== undefined) ev.setExtendedProp('memo', patch.memo || '');
+        } catch (e) { console.warn('applyLocalMeetingUpdate failed:', e); }
+    };
 
     // 주간 뷰 배경 시간 표시 감시 및 재주입 폴링 등록
     setInterval(() => {

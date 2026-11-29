@@ -230,6 +230,14 @@ app.use((req, res, next) => {
 
 app.use(checkAuth);
 
+// API 응답은 브라우저/아이패드 Safari/CDN에 캐시되지 않도록 한다.
+// (저장 직후 달력을 다시 불러올 때 이전 목록이 재사용되어 "저장했는데 반영 안 됨"으로 보이는 문제 방지)
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  next();
+});
+
 const uploadDir = process.env.VERCEL ? '/tmp/uploads' : 'uploads';
 try {
   if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
