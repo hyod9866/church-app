@@ -569,6 +569,9 @@ function initMeetingPopupMode() {
             #meetingPanelsContainer.meeting-popup-mode #attendanceList { max-height: none !important; }
             #meetingPanelsContainer.meeting-popup-mode #testimonyPanel { padding: 12px 18px 10px; }
             #meetingPanelsContainer.meeting-popup-mode #testimonyPanelInput { font-size: 14px; line-height: 1.55; }
+            body:has(#meetingPanelsContainer:not(.hidden)) #aiAssistantFab {
+                opacity: 0; pointer-events: none; transform: scale(0.85);
+            }
             @media (max-width: 640px) {
                 #meetingPanelsContainer.meeting-popup-mode:not(.hidden) { padding: 0; }
                 #meetingPanelsContainer.meeting-popup-mode > #meetingModal {
