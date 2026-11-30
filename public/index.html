@@ -548,7 +548,7 @@
     <main class="flex-1 flex overflow-hidden relative dark:bg-[#0F172A]">
         <!-- Sidebar -->
         <aside id="sidebar" class="w-80 bg-white dark:bg-[#131B2E] shadow-2xl z-30 flex flex-col border-r border-slate-200/60 dark:border-slate-800/80 closed">
-            <div class="p-4 bg-slate-50 dark:bg-[#0B0F19]/40 border-b border-slate-100/80 dark:border-slate-800/60 flex flex-col gap-3">
+            <div class="p-3 bg-slate-50 dark:bg-[#0B0F19]/40 border-b border-slate-100/80 dark:border-slate-800/60 flex flex-col gap-2">
                 <div class="flex justify-between items-center">
                     <h2 class="font-extrabold text-slate-800 dark:text-slate-200 flex items-center gap-2">성도 목록</h2>
                     <span id="memberCount" class="text-[10px] bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400 px-2 py-0.5 rounded-full font-black border border-blue-100 dark:border-blue-900/30">0명</span>
@@ -558,27 +558,39 @@
                 </div>
                 <!-- 교회 및 교구 선택기 -->
                 <div class="flex gap-1.5 items-center w-full">
-                    <select id="headerChurchSelect" class="flex-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-sm outline-none cursor-pointer focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:focus:ring-blue-500/30 transition duration-150"></select>
-                    <select id="headerParishSelect" class="flex-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-sm outline-none cursor-pointer focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:focus:ring-blue-500/30 transition duration-150"></select>
+                    <select id="headerChurchSelect" class="flex-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-sm outline-none cursor-pointer focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:focus:ring-blue-500/30 transition duration-150"></select>
+                    <select id="headerParishSelect" class="flex-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/60 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-sm outline-none cursor-pointer focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:focus:ring-blue-500/30 transition duration-150"></select>
                 </div>
-                <input type="text" id="memberSearch" placeholder="성함 검색..." class="w-full border border-slate-200 dark:border-slate-700/60 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 transition duration-200">
-                <select id="sidebarDistrictFilter" class="w-full border border-slate-200 dark:border-slate-700/60 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 dark:bg-slate-800 dark:text-slate-200 transition duration-200"><option value="전체">모든 구역</option><option value="581구역">581구역</option><option value="582구역">582구역</option><option value="583구역">583구역</option></select>
-                <select id="sidebarCategoryFilter" class="w-full border border-slate-200 dark:border-slate-700/60 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 dark:bg-slate-800 dark:text-slate-200 transition duration-200"><option value="전체">모든 회별</option><option value="봉사회">봉사회</option><option value="어머니회">어머니회</option><option value="청년회">청년회</option><option value="은장회">은장회</option></select>
-                <select id="sidebarStatusFilter" class="w-full border border-slate-200 dark:border-slate-700/60 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 dark:bg-slate-800 dark:text-slate-200 transition duration-200">
-                    <option value="active" selected>교제 나옴</option>
-                    <option value="inactive">교제 안나옴</option>
-                    <option value="all">전체 상태</option>
-                </select>
-                <select id="sidebarMemberStatusFilter" title="전도대상(비성도)은 기본적으로 검색에서 제외됩니다. 검색이 안 될 때 이 필터를 확인하세요." class="w-full border border-slate-200 dark:border-slate-700/60 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 dark:bg-slate-800 dark:text-slate-200 transition duration-200">
-                    <option value="member" selected>성도만</option>
-                    <option value="all">성도+전도대상</option>
-                    <option value="evangelism">전도대상만</option>
-                </select>
-                <select id="sidebarMaritalFilter" class="w-full border border-slate-200 dark:border-slate-700/60 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 dark:bg-slate-800 dark:text-slate-200 transition duration-200">
-                    <option value="전체">전체 선택</option>
-                    <option value="기혼">기혼</option>
-                    <option value="미혼_미선택">미혼/미선택</option>
-                </select>
+                <!-- 성함 검색 + 접이식 필터 리본 토글 -->
+                <div class="flex gap-1.5 items-center w-full">
+                    <input type="text" id="memberSearch" placeholder="성함 검색..." class="flex-1 min-w-0 border border-slate-200 dark:border-slate-700/60 rounded-xl px-3 py-1.5 text-xs md:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 transition duration-200">
+                    <button type="button" id="toggleSidebarFiltersBtn" aria-expanded="false" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-600 dark:text-slate-200 shadow-sm transition cursor-pointer">
+                        <span>필터</span>
+                        <span id="sidebarFilterActiveBadge" class="hidden px-1.5 py-0.2 rounded-full bg-blue-600 text-white text-[10px] font-black leading-tight">0</span>
+                        <svg id="sidebarFilterChevron" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </button>
+                </div>
+                <!-- 접이식 상세 필터 리본 (기본 접힘) -->
+                <div id="sidebarFilterRibbon" class="hidden grid grid-cols-2 gap-1.5 pt-1">
+                    <select id="sidebarDistrictFilter" class="w-full border border-slate-200 dark:border-slate-700/60 rounded-xl px-2 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 dark:bg-slate-800 dark:text-slate-200 transition duration-200"><option value="전체">모든 구역</option><option value="741구역">741구역</option><option value="742구역">742구역</option><option value="743구역">743구역</option></select>
+                    <select id="sidebarCategoryFilter" class="w-full border border-slate-200 dark:border-slate-700/60 rounded-xl px-2 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 dark:bg-slate-800 dark:text-slate-200 transition duration-200"><option value="전체">모든 회별</option><option value="봉사회">봉사회</option><option value="어머니회">어머니회</option><option value="청년회">청년회</option><option value="은장회">은장회</option></select>
+                    <select id="sidebarStatusFilter" class="w-full border border-slate-200 dark:border-slate-700/60 rounded-xl px-2 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 dark:bg-slate-800 dark:text-slate-200 transition duration-200">
+                        <option value="active" selected>교제 나옴</option>
+                        <option value="inactive">교제 안나옴</option>
+                        <option value="all">전체 상태</option>
+                    </select>
+                    <select id="sidebarMemberStatusFilter" title="전도대상(비성도)은 기본적으로 검색에서 제외됩니다. 검색이 안 될 때 이 필터를 확인하세요." class="w-full border border-slate-200 dark:border-slate-700/60 rounded-xl px-2 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 dark:bg-slate-800 dark:text-slate-200 transition duration-200">
+                        <option value="member" selected>성도만</option>
+                        <option value="all">성도+전도대상</option>
+                        <option value="evangelism">전도대상만</option>
+                    </select>
+                    <select id="sidebarMaritalFilter" class="w-full border border-slate-200 dark:border-slate-700/60 rounded-xl px-2 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 dark:bg-slate-800 dark:text-slate-200 transition duration-200">
+                        <option value="전체">결혼 전체</option>
+                        <option value="기혼">기혼</option>
+                        <option value="미혼_미선택">미혼/미선택</option>
+                    </select>
+                    <button type="button" id="resetSidebarFiltersBtn" class="w-full border border-slate-200 dark:border-slate-700/60 rounded-xl px-2 py-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition cursor-pointer">필터 초기화</button>
+                </div>
             </div>
             <div id="memberList" class="flex-1 overflow-y-auto p-3 space-y-2 bg-slate-50/50 dark:bg-[#0F172A]/40 no-scrollbar"></div>
             <div class="p-3 border-t border-slate-100 dark:border-slate-800/80 bg-white dark:bg-[#131B2E]">
@@ -1350,7 +1362,7 @@
     <script src="/js/member-edit.js?v=20261130-v2"></script>
     <script src="/js/address-search.js?v=1"></script>
     <script src="/js/meeting_editor.js?v=20261130-v4"></script>
-    <script src="/js/app.js?v=20261130-v2"></script>
+    <script src="/js/app.js?v=20261130-v4"></script>
     <script src="/js/guest-banner.js?v=1"></script>
     <script src="/js/ai_assistant.js?v=20261130-v2"></script>
 </body>

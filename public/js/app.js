@@ -928,9 +928,55 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     searchInput.addEventListener('input', loadMemberList);
-    [sidebarDistrictFilter, sidebarCategoryFilter, sidebarStatusFilter, sidebarMemberStatusFilter, document.getElementById('sidebarMaritalFilter')].forEach(f => {
-        if (f) f.addEventListener('change', loadMemberList);
+    const sidebarMaritalEl = document.getElementById('sidebarMaritalFilter');
+    const toggleFiltersBtn = document.getElementById('toggleSidebarFiltersBtn');
+    const filterRibbonEl = document.getElementById('sidebarFilterRibbon');
+    const filterChevronEl = document.getElementById('sidebarFilterChevron');
+    const filterBadgeEl = document.getElementById('sidebarFilterActiveBadge');
+    const resetFiltersBtn = document.getElementById('resetSidebarFiltersBtn');
+
+    function updateSidebarFilterBadge() {
+        if (!filterBadgeEl) return;
+        let activeCount = 0;
+        if (sidebarDistrictFilter && sidebarDistrictFilter.value !== '전체') activeCount++;
+        if (sidebarCategoryFilter && sidebarCategoryFilter.value !== '전체') activeCount++;
+        if (sidebarStatusFilter && sidebarStatusFilter.value !== 'active') activeCount++;
+        if (sidebarMemberStatusFilter && sidebarMemberStatusFilter.value !== 'member') activeCount++;
+        if (sidebarMaritalEl && sidebarMaritalEl.value !== '전체') activeCount++;
+        filterBadgeEl.textContent = String(activeCount);
+        filterBadgeEl.classList.toggle('hidden', activeCount === 0);
+    }
+
+    if (toggleFiltersBtn && filterRibbonEl) {
+        toggleFiltersBtn.addEventListener('click', () => {
+            const isHidden = filterRibbonEl.classList.toggle('hidden');
+            toggleFiltersBtn.setAttribute('aria-expanded', String(!isHidden));
+            if (filterChevronEl) filterChevronEl.classList.toggle('rotate-180', !isHidden);
+        });
+    }
+
+    if (resetFiltersBtn) {
+        resetFiltersBtn.addEventListener('click', () => {
+            if (sidebarDistrictFilter) {
+                sidebarDistrictFilter.value = '전체';
+                localStorage.setItem('activeDistrict', '전체');
+            }
+            if (sidebarCategoryFilter) sidebarCategoryFilter.value = '전체';
+            if (sidebarStatusFilter) sidebarStatusFilter.value = 'active';
+            if (sidebarMemberStatusFilter) sidebarMemberStatusFilter.value = 'member';
+            if (sidebarMaritalEl) sidebarMaritalEl.value = '전체';
+            updateSidebarFilterBadge();
+            loadMemberList();
+        });
+    }
+
+    [sidebarDistrictFilter, sidebarCategoryFilter, sidebarStatusFilter, sidebarMemberStatusFilter, sidebarMaritalEl].forEach(f => {
+        if (f) f.addEventListener('change', () => {
+            updateSidebarFilterBadge();
+            loadMemberList();
+        });
     });
+    updateSidebarFilterBadge();
     // --- Header Church/Parish Selectors ---
     async function updateHeaderParishOptions(churchId, targetParishId = null) {
         const headerParish = document.getElementById('headerParishSelect');
