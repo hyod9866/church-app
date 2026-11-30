@@ -554,27 +554,28 @@ function initMeetingPopupMode() {
                 z-index: 70;
             }
             #meetingPanelsContainer.meeting-popup-mode > #meetingModal {
-                flex: none !important; width: min(960px, 96vw); height: min(94vh, 920px);
-                background: #ffffff; border-radius: 22px; overflow: hidden;
+                flex: none !important; width: min(860px, 94vw); height: min(90vh, 860px);
+                background: #ffffff; border-radius: 20px; overflow: hidden;
                 box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35);
             }
             .dark #meetingPanelsContainer.meeting-popup-mode > #meetingModal { background: #131B2E; }
             #meetingPanelsContainer.meeting-popup-mode #attendanceList .grid-cols-5 {
-                grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px;
+                grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px;
             }
             #meetingPanelsContainer.meeting-popup-mode #attendanceList .attend-chip {
-                min-height: 46px; border-radius: 12px;
+                min-height: 36px; border-radius: 10px; padding: 6px 8px;
             }
-            #meetingPanelsContainer.meeting-popup-mode #attendanceList .att-name { font-size: 15px; }
+            #meetingPanelsContainer.meeting-popup-mode #attendanceList .att-name { font-size: 13px; }
             #meetingPanelsContainer.meeting-popup-mode #attendanceList { max-height: none !important; }
-            #meetingPanelsContainer.meeting-popup-mode #testimonyPanel { padding: 14px 20px 10px; }
+            #meetingPanelsContainer.meeting-popup-mode #testimonyPanel { padding: 12px 18px 10px; }
+            #meetingPanelsContainer.meeting-popup-mode #testimonyPanelInput { font-size: 14px; line-height: 1.55; }
             @media (max-width: 640px) {
                 #meetingPanelsContainer.meeting-popup-mode:not(.hidden) { padding: 0; }
                 #meetingPanelsContainer.meeting-popup-mode > #meetingModal {
                     width: 100vw; height: 100vh; border-radius: 0;
                 }
                 #meetingPanelsContainer.meeting-popup-mode #attendanceList .grid-cols-5 {
-                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    grid-template-columns: repeat(4, minmax(0, 1fr));
                 }
             }
         `;
@@ -3369,7 +3370,7 @@ function formatTestimonySnapshotShared(rawSnapshot, memberStatus) {
 
     return `
         ${tagsHtml}
-        ${cleanContent ? `<p class="text-base md:text-lg font-semibold text-slate-800 dark:text-slate-200 pl-3 border-l-2 border-indigo-500 dark:border-indigo-400 leading-relaxed">${cleanContent}</p>` : ''}
+        ${cleanContent ? `<p class="text-[13px] md:text-sm font-medium text-slate-700 dark:text-slate-200 pl-3 border-l-2 border-indigo-500 dark:border-indigo-400 leading-relaxed">${cleanContent}</p>` : ''}
     `;
 }
 window.formatTestimonySnapshot = formatTestimonySnapshotShared;
