@@ -2936,12 +2936,18 @@ app.get('/api/meetings', async (req, res) => {
 });
 
 app.post('/api/meetings', async (req, res) => {
-  const { title, date, end_date, type, sermon_title, memo, church, start_time, end_time, sermon_bible, sermon_tags } = req.body;
+  const { title, date, end_date, type, sermon_title, memo, church, start_time, end_time, sermon_bible, sermon_tags, obsidian_uri, obsidian_file } = req.body;
   try {
     let finalMemo = memo || '';
-    if (sermon_bible || sermon_tags) {
-        const meta = { bible: sermon_bible || '', tags: sermon_tags || '' };
-        finalMemo = JSON.stringify(meta) + '\\n\\n' + finalMemo;
+    const cleanObsidianUri = typeof obsidian_uri === 'string' ? obsidian_uri.trim() : '';
+    const cleanObsidianFile = typeof obsidian_file === 'string' ? obsidian_file.trim() : '';
+    if (sermon_bible || sermon_tags || cleanObsidianUri) {
+        const meta = {
+            bible: sermon_bible || '',
+            tags: sermon_tags || '',
+            ...(cleanObsidianUri ? { obsidian_uri: cleanObsidianUri, ...(cleanObsidianFile ? { obsidian_file: cleanObsidianFile } : {}) } : {})
+        };
+        finalMemo = JSON.stringify(meta) + '\n\n' + finalMemo;
     }
 
     // 생성 시점의 강효근(관리자) 소속을 스냅샷으로 함께 저장.
@@ -3346,11 +3352,12 @@ app.post('/api/attendance/testimony', async (req, res) => {
 });
 
 app.put('/api/meetings/:id', async (req, res) => {
-  const { title, date, end_date, type, sermon_title, memo, church, start_time, end_time, sermon_bible, sermon_tags, obsidian_uri } = req.body;
+  const { title, date, end_date, type, sermon_title, memo, church, start_time, end_time, sermon_bible, sermon_tags, obsidian_uri, obsidian_file } = req.body;
   try {
     let finalMemo = memo || '';
-    let existingObsidianUri = obsidian_uri || '';
-    let existingObsidianFile = '';
+    const hasExplicitObsidian = obsidian_uri !== undefined;
+    let existingObsidianUri = hasExplicitObsidian ? String(obsidian_uri || '').trim() : '';
+    let existingObsidianFile = obsidian_file !== undefined ? String(obsidian_file || '').trim() : '';
 
     if (finalMemo.startsWith('{')) {
         const firstLine = finalMemo.split(/\r?\n|\\n/)[0];
@@ -3358,8 +3365,8 @@ app.put('/api/meetings/:id', async (req, res) => {
             if (firstLine.endsWith('}')) {
                 const parsed = JSON.parse(firstLine);
                 if (parsed.bible !== undefined || parsed.tags !== undefined || parsed.obsidian_uri !== undefined) {
-                    if (!existingObsidianUri && parsed.obsidian_uri) existingObsidianUri = parsed.obsidian_uri;
-                    if (parsed.obsidian_file) existingObsidianFile = parsed.obsidian_file;
+                    if (!hasExplicitObsidian && parsed.obsidian_uri) existingObsidianUri = parsed.obsidian_uri;
+                    if (!existingObsidianFile && parsed.obsidian_file && existingObsidianUri) existingObsidianFile = parsed.obsidian_file;
                     finalMemo = finalMemo.substring(firstLine.length).replace(/^(\r?\n|\\n)+/, '');
                 }
             }
@@ -3367,7 +3374,7 @@ app.put('/api/meetings/:id', async (req, res) => {
     }
     const obsMatch = finalMemo.match(/\[obsidian:\s*(.*?)\]/);
     if (obsMatch) {
-        if (!existingObsidianUri) existingObsidianUri = obsMatch[1].trim();
+        if (!hasExplicitObsidian && !existingObsidianUri) existingObsidianUri = obsMatch[1].trim();
         finalMemo = finalMemo.replace(/\[obsidian:\s*.*?\]/g, '').trim();
     }
 
@@ -5767,14 +5774,115 @@ function scanObsidianSermons() {
     return parsedList;
 }
 
-// GET /api/obsidian/sermons — 로컬 옵시디언 설교 목록 조회
-app.get('/api/obsidian/sermons', (req, res) => {
+const OBSIDIAN_INDEX_KEY = 'obsidian_sermons_index';
+
+function buildObsidianIndexPayload(sermons) {
+    const byUri = new Map();
+    for (const s of (sermons || [])) {
+        if (!s || !s.obsidianUri || byUri.has(s.obsidianUri)) continue;
+        byUri.set(s.obsidianUri, {
+            filename: s.filename || '',
+            title: s.title || '',
+            coreTitle: s.coreTitle || '',
+            bible: s.bible || '',
+            bibleBook: s.bibleBook || '',
+            categoryCode: s.categoryCode || '',
+            date: s.date || null,
+            obsidianUri: s.obsidianUri,
+            tags: Array.isArray(s.tags) ? s.tags : []
+        });
+    }
+    const items = Array.from(byUri.values()).sort((a, b) => (a.filename || '').localeCompare(b.filename || '', 'ko'));
+    return { syncedAt: new Date().toISOString(), total: items.length, sermons: items };
+}
+
+async function saveObsidianIndexCache(sermons) {
+    const payload = buildObsidianIndexPayload(sermons);
+    inMemorySettings[OBSIDIAN_INDEX_KEY] = payload;
+    const settingStatus = 'SETTING_' + OBSIDIAN_INDEX_KEY;
+    const serialized = JSON.stringify(payload);
     try {
-        const sermons = scanObsidianSermons();
-        res.json({
+        const { data: existing } = await supabase
+            .from('member_records')
+            .select('id')
+            .eq('status', settingStatus)
+            .order('id', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+        if (existing?.id) {
+            await supabase.from('member_records').update({ remark: serialized }).eq('id', existing.id);
+        } else {
+            await supabase.from('member_records').insert({
+                member_id: 289,
+                date: '2026-01-01',
+                status: settingStatus,
+                remark: serialized
+            });
+        }
+    } catch (e) {
+        console.warn('[OBSIDIAN INDEX] member_records cache save failed:', e.message);
+    }
+    try {
+        await supabase.from('settings').upsert({ key: OBSIDIAN_INDEX_KEY, value: payload, updated_at: new Date().toISOString() });
+    } catch (e) {}
+    return payload;
+}
+
+async function loadObsidianIndexCache() {
+    if (inMemorySettings[OBSIDIAN_INDEX_KEY]?.sermons?.length) {
+        return inMemorySettings[OBSIDIAN_INDEX_KEY];
+    }
+    try {
+        const { data, error } = await supabase
+            .from('settings')
+            .select('value')
+            .eq('key', OBSIDIAN_INDEX_KEY)
+            .maybeSingle();
+        if (!error && data?.value?.sermons) {
+            inMemorySettings[OBSIDIAN_INDEX_KEY] = data.value;
+            return data.value;
+        }
+    } catch (e) {}
+    try {
+        const { data: recData } = await supabase
+            .from('member_records')
+            .select('remark')
+            .eq('status', 'SETTING_' + OBSIDIAN_INDEX_KEY)
+            .order('id', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+        if (recData?.remark) {
+            const parsed = JSON.parse(recData.remark);
+            if (parsed?.sermons) {
+                inMemorySettings[OBSIDIAN_INDEX_KEY] = parsed;
+                return parsed;
+            }
+        }
+    } catch (e) {}
+    return { syncedAt: null, total: 0, sermons: [] };
+}
+
+// GET /api/obsidian/sermons — 로컬 옵시디언 설교 목록 조회 (클라우드 환경에서는 DB 캐시 폴백)
+app.get('/api/obsidian/sermons', async (req, res) => {
+    try {
+        const localSermons = scanObsidianSermons();
+        if (localSermons.length > 0) {
+            const cached = await saveObsidianIndexCache(localSermons);
+            return res.json({
+                success: true,
+                source: 'local',
+                syncedAt: cached.syncedAt,
+                total: cached.sermons.length,
+                sermons: cached.sermons
+            });
+        }
+        const cached = await loadObsidianIndexCache();
+        return res.json({
             success: true,
-            total: sermons.length,
-            sermons
+            source: 'cache',
+            syncedAt: cached.syncedAt || null,
+            total: (cached.sermons || []).length,
+            sermons: cached.sermons || []
         });
     } catch (e) {
         console.error('GET /api/obsidian/sermons error:', e);
@@ -5792,6 +5900,7 @@ app.post('/api/obsidian/sync', express.json(), async (req, res) => {
                 error: '로컬 PC의 옵시디언 보관함 폴더에 접근할 수 없습니다. 원고 동기화는 볼트 폴더가 있는 로컬 PC 환경에서 실행해 주세요. 기존 링크는 안전하게 보존되었습니다.'
             });
         }
+        await saveObsidianIndexCache(sermons);
         
         // 전체 모임 목록 조회 (1000건 초과 대비 fetchAllRows 사용)
         const allMeetings = await fetchAllRows((from, to) =>

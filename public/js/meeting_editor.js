@@ -1427,6 +1427,182 @@ function bindEditorEvents() {
         });
     }
 
+    // 옵시디언 설교 원고 검색 & 연결 UI (제목과 별개로 DB 캐시 원고 목록에서 선택 연결)
+    (function initObsidianSermonPicker() {
+        const sermonSection = document.getElementById('sermonSection');
+        if (!sermonSection || document.getElementById('obsidianSermonPicker')) return;
+
+        const escObs = (v) => String(v || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        const extractFileFromUri = (uri) => {
+            if (!uri) return '';
+            const m = String(uri).match(/[?&]file=([^&]+)/);
+            if (m) {
+                try { return decodeURIComponent(m[1]).split('/').pop(); } catch (e) { return m[1]; }
+            }
+            return '';
+        };
+
+        const pickerWrap = document.createElement('div');
+        pickerWrap.id = 'obsidianSermonPicker';
+        pickerWrap.className = 'mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-800/80';
+        pickerWrap.innerHTML = `
+            <div class="flex items-center justify-between mb-1">
+                <label class="text-[10px] font-black text-purple-600 dark:text-purple-400 uppercase tracking-wider flex items-center gap-1">
+                    <span>🟣</span> 옵시디언 설교 원고 연결
+                </label>
+                <span id="obsidianIndexCountBadge" class="text-[10px] font-bold text-slate-400 dark:text-slate-500"></span>
+            </div>
+            <input type="hidden" id="meetingObsidianUri" value="">
+            <input type="hidden" id="meetingObsidianFile" value="">
+            <div id="obsidianLinkedBox" class="hidden mb-2 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/60">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="text-xs shrink-0">🟣</span>
+                    <span id="obsidianLinkedLabel" class="text-xs font-bold text-purple-800 dark:text-purple-200 truncate"></span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <a id="obsidianLinkedOpen" href="#" target="_blank" class="px-2 py-0.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-black transition">열기</a>
+                    <button type="button" id="obsidianUnlinkBtn" class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-red-50 text-slate-500 hover:text-red-600 border border-slate-200 dark:border-slate-700 text-[11px] font-bold transition cursor-pointer">해제</button>
+                </div>
+            </div>
+            <div class="relative">
+                <input type="text" id="obsidianSermonSearch" placeholder="원고 검색 (제목·성경·날짜·코드 예: 요한, mcs)..." class="w-full border border-slate-200 dark:border-slate-700/60 focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 rounded-xl px-3 py-2 text-xs md:text-sm font-bold bg-white dark:bg-slate-800 shadow-sm outline-none transition duration-150 dark:text-slate-100" autocomplete="off">
+                <div id="obsidianSermonResults" class="absolute left-0 right-0 mt-1 max-h-56 overflow-y-auto bg-white dark:bg-[#131B2E] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl z-50 hidden no-scrollbar"></div>
+            </div>
+        `;
+        const memoField = document.getElementById('memoField');
+        if (memoField && memoField.parentElement === sermonSection) {
+            sermonSection.insertBefore(pickerWrap, memoField);
+        } else {
+            sermonSection.appendChild(pickerWrap);
+        }
+
+        const uriInput = document.getElementById('meetingObsidianUri');
+        const fileInput = document.getElementById('meetingObsidianFile');
+        const linkedBox = document.getElementById('obsidianLinkedBox');
+        const linkedLabel = document.getElementById('obsidianLinkedLabel');
+        const linkedOpen = document.getElementById('obsidianLinkedOpen');
+        const unlinkBtn = document.getElementById('obsidianUnlinkBtn');
+        const searchInput = document.getElementById('obsidianSermonSearch');
+        const resultsEl = document.getElementById('obsidianSermonResults');
+        const countBadge = document.getElementById('obsidianIndexCountBadge');
+
+        window.syncObsidianPickerDisplay = function(uri, file) {
+            const cleanUri = String(uri || '').trim();
+            const cleanFile = String(file || '').trim() || extractFileFromUri(cleanUri);
+            if (uriInput) uriInput.value = cleanUri;
+            if (fileInput) fileInput.value = cleanFile;
+            const modalObsidianBtn = document.getElementById('modalObsidianBtn');
+            if (modalObsidianBtn) {
+                if (cleanUri) {
+                    modalObsidianBtn.href = cleanUri;
+                    modalObsidianBtn.classList.remove('hidden');
+                } else {
+                    modalObsidianBtn.classList.add('hidden');
+                }
+            }
+            if (linkedBox && linkedLabel && linkedOpen) {
+                if (cleanUri) {
+                    linkedLabel.textContent = cleanFile || cleanUri;
+                    linkedOpen.href = cleanUri;
+                    linkedBox.classList.remove('hidden');
+                } else {
+                    linkedLabel.textContent = '';
+                    linkedOpen.href = '#';
+                    linkedBox.classList.add('hidden');
+                }
+            }
+        };
+
+        async function loadObsidianCache() {
+            if (Array.isArray(window.__obsidianSermonsCache)) return window.__obsidianSermonsCache;
+            try {
+                const res = await fetch('/api/obsidian/sermons');
+                if (res.ok) {
+                    const data = await res.json();
+                    window.__obsidianSermonsCache = Array.isArray(data.sermons) ? data.sermons : [];
+                    if (countBadge && window.__obsidianSermonsCache.length > 0) {
+                        countBadge.textContent = `원고 ${window.__obsidianSermonsCache.length}개`;
+                    }
+                    return window.__obsidianSermonsCache;
+                }
+            } catch (e) {}
+            return [];
+        }
+
+        function renderObsidianResults(list) {
+            if (!resultsEl) return;
+            const q = (searchInput.value || '').trim().toLowerCase();
+            if (!list || list.length === 0) {
+                resultsEl.innerHTML = '<div class="p-3 text-xs text-slate-500 dark:text-slate-400">캐시된 원고 목록이 없습니다. PC에서 <b>옵시디언 동기화</b>를 한 번 실행해 주세요.</div>';
+                resultsEl.classList.remove('hidden');
+                return;
+            }
+            const tokens = q.split(/\s+/).filter(Boolean);
+            let matched = tokens.length === 0
+                ? [...list].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 15)
+                : list.filter(s => {
+                    const hay = `${s.filename || ''} ${s.title || ''} ${s.coreTitle || ''} ${s.bible || ''} ${s.bibleBook || ''} ${s.categoryCode || ''} ${s.date || ''} ${(s.tags || []).join(' ')}`.toLowerCase();
+                    return tokens.every(tk => hay.includes(tk));
+                }).slice(0, 20);
+
+            if (matched.length === 0) {
+                resultsEl.innerHTML = '<div class="p-3 text-xs text-slate-400 italic">일치하는 옵시디언 원고가 없습니다.</div>';
+                resultsEl.classList.remove('hidden');
+                return;
+            }
+
+            resultsEl.innerHTML = matched.map((s, idx) => `
+                <button type="button" class="obs-sermon-item w-full text-left px-3 py-2 hover:bg-purple-50 dark:hover:bg-purple-950/30 border-b border-slate-100 dark:border-slate-800/80 last:border-b-0 transition cursor-pointer" data-idx="${idx}">
+                    <div class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">${escObs(s.filename || s.title)}</div>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                        ${s.bible ? `<span class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-bold">📖 ${escObs(s.bible)}</span>` : ''}
+                        ${s.date ? `<span>${escObs(s.date)}</span>` : ''}
+                        ${s.categoryCode ? `<span class="uppercase font-black text-purple-600 dark:text-purple-400">${escObs(s.categoryCode)}</span>` : ''}
+                    </div>
+                </button>
+            `).join('');
+            resultsEl.classList.remove('hidden');
+            resultsEl._currentMatches = matched;
+        }
+
+        if (resultsEl) {
+            resultsEl.addEventListener('click', (e) => {
+                const btn = e.target.closest('.obs-sermon-item');
+                if (!btn) return;
+                const s = (resultsEl._currentMatches || [])[Number(btn.dataset.idx)];
+                if (!s) return;
+                window.syncObsidianPickerDisplay(s.obsidianUri, s.filename);
+                const bibleEl = document.getElementById('meetingSermonBible');
+                if (bibleEl && !bibleEl.value.trim() && s.bible) bibleEl.value = s.bible;
+                const sermonEl = document.getElementById('meetingSermon');
+                if (sermonEl && !sermonEl.value.trim()) sermonEl.value = s.coreTitle || s.title || '';
+                if (searchInput) searchInput.value = '';
+                resultsEl.classList.add('hidden');
+            });
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener('focus', async () => {
+                const list = await loadObsidianCache();
+                renderObsidianResults(list);
+            });
+            searchInput.addEventListener('input', async () => {
+                const list = await loadObsidianCache();
+                renderObsidianResults(list);
+            });
+        }
+        if (unlinkBtn) {
+            unlinkBtn.addEventListener('click', () => {
+                window.syncObsidianPickerDisplay('', '');
+            });
+        }
+        document.addEventListener('click', (e) => {
+            if (pickerWrap && !pickerWrap.contains(e.target) && resultsEl) {
+                resultsEl.classList.add('hidden');
+            }
+        });
+    })();
+
     // Extra member search modal event
     const openExtraSearch = document.getElementById('openExtraMemberSearch');
     const closeExtraSearch = document.getElementById('closeExtraMemberModal');
@@ -2523,6 +2699,8 @@ async function handleSaveMeeting() {
     const memo = document.getElementById('meetingMemo').value.trim();
     const sermon_bible = document.getElementById('meetingSermonBible').value.trim();
     const sermon_tags = currentSermonTagsList.map(t => `#${t}`).join(' ');
+    const obsidian_uri = (document.getElementById('meetingObsidianUri')?.value || '').trim();
+    const obsidian_file = (document.getElementById('meetingObsidianFile')?.value || '').trim();
     
     const rrule_type = document.getElementById('meetingRecurrence').value;
     const rrule_end_date = document.getElementById('meetingRecurrenceEndDate').value || null;
@@ -2604,7 +2782,9 @@ async function handleSaveMeeting() {
                         start_time: startTime || null,
                         end_time: endTime || null,
                         sermon_bible,
-                        sermon_tags
+                        sermon_tags,
+                        obsidian_uri,
+                        obsidian_file
                     })
                 });
                 if (!newRes.ok) throw new Error('모임 저장에 실패했습니다.');
@@ -2635,7 +2815,9 @@ async function handleSaveMeeting() {
                         start_time: startTime || null,
                         end_time: endTime || null,
                         sermon_bible,
-                        sermon_tags
+                        sermon_tags,
+                        obsidian_uri,
+                        obsidian_file
                     })
                 });
                 if (!res.ok) throw new Error('모임 저장에 실패했습니다.');
@@ -2660,6 +2842,7 @@ async function handleSaveMeeting() {
                     title,
                     sermon_title: finalSermon,
                     memo,
+                    obsidian_uri,
                     attendee_count: presentCnt + (Array.isArray(extraAttendees) ? extraAttendees.filter(e => e && e.is_present).length : 0)
                 });
             }
@@ -2976,6 +3159,11 @@ window.openGlobalMeetingEditor = async function(id, onSave, onDelete, defaultDat
         console.log("[DEBUG] openGlobalMeetingEditor - No id, opening empty modal");
         const date = defaultDate || new Date().toISOString().split('T')[0];
         openMeetingModal(null, date);
+        if (typeof window.syncObsidianPickerDisplay === 'function') {
+            window.syncObsidianPickerDisplay('', '');
+        }
+        const obsSearchEl = document.getElementById('obsidianSermonSearch');
+        if (obsSearchEl) obsSearchEl.value = '';
         // 기본 시작/종료 시간 세팅
         if (defaultStartTime) {
             const stEl = document.getElementById('meetingStartTime');
@@ -3095,6 +3283,7 @@ async function openMeetingModal(id, date, title = '', type = '', sermon = '', me
 
     let cleanMemoForModal = memo || '';
     let modalObsidianUri = '';
+    let modalObsidianFile = '';
 
     // 1. 메모 내 메타데이터 JSON 및 [obsidian:...] 링크 분리 추출
     if (cleanMemoForModal.startsWith('{')) {
@@ -3103,6 +3292,7 @@ async function openMeetingModal(id, date, title = '', type = '', sermon = '', me
             if (firstLine.endsWith('}')) {
                 const parsed = JSON.parse(firstLine);
                 if (parsed.obsidian_uri) modalObsidianUri = parsed.obsidian_uri;
+                if (parsed.obsidian_file) modalObsidianFile = parsed.obsidian_file;
                 cleanMemoForModal = cleanMemoForModal.substring(firstLine.length).replace(/^(\r?\n|\\n)+/, '');
             }
         } catch(e) {}
@@ -3120,13 +3310,17 @@ async function openMeetingModal(id, date, title = '', type = '', sermon = '', me
     document.getElementById('meetingMemo').value = cleanMemoForModal;
     document.getElementById('deleteMeeting').classList.toggle('hidden', !id);
 
-    const modalObsidianBtn = document.getElementById('modalObsidianBtn');
-    if (modalObsidianBtn) {
-        if (modalObsidianUri) {
-            modalObsidianBtn.href = modalObsidianUri;
-            modalObsidianBtn.classList.remove('hidden');
-        } else {
-            modalObsidianBtn.classList.add('hidden');
+    if (typeof window.syncObsidianPickerDisplay === 'function') {
+        window.syncObsidianPickerDisplay(modalObsidianUri, modalObsidianFile);
+    } else {
+        const modalObsidianBtn = document.getElementById('modalObsidianBtn');
+        if (modalObsidianBtn) {
+            if (modalObsidianUri) {
+                modalObsidianBtn.href = modalObsidianUri;
+                modalObsidianBtn.classList.remove('hidden');
+            } else {
+                modalObsidianBtn.classList.add('hidden');
+            }
         }
     }
 
