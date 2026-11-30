@@ -46,6 +46,20 @@
         'ETC': '기타'
     };
 
+    let _cachedManagedDistricts = ['741구역', '742구역', '743구역'];
+    async function loadManagedDistrictOptions() {
+        try {
+            const prof = typeof window.getAdminSettings === 'function'
+                ? await window.getAdminSettings()
+                : await fetch('/api/users/default-profile').then(r => r.ok ? r.json() : null);
+            if (prof && Array.isArray(prof.districts) && prof.districts.length > 0) {
+                _cachedManagedDistricts = prof.districts.map(d => d.endsWith('구역') ? d : `${d}구역`);
+            }
+        } catch (e) {}
+        return _cachedManagedDistricts;
+    }
+    loadManagedDistrictOptions();
+
     async function fetchChurchesForEdit() { const res = await fetch('/api/churches'); return await res.json(); }
     async function fetchParishesForEdit(churchId) { const res = await fetch(`/api/parishes?church_id=${churchId}`); return await res.json(); }
     async function fetchDistrictsForEdit(parishId) { const res = await fetch(`/api/districts?parish_id=${parishId}`); return await res.json(); }
@@ -292,7 +306,9 @@
                 </div>
             `;
         } else if (status === 'DISTRICT') {
-            const districts = ['581구역', '582구역', '583구역', '미배정'];
+            const districts = [..._cachedManagedDistricts];
+            if (remark && !districts.includes(remark) && remark !== '미배정') districts.unshift(remark);
+            if (!districts.includes('미배정')) districts.push('미배정');
             return `
                 <select id="edit-rec-remark-val-${idSuffix}" class="w-full border border-slate-200 focus:ring-1 focus:ring-blue-500 rounded px-1.5 py-1 text-[11px] bg-white outline-none font-bold cursor-pointer">
                     ${districts.map(d => `<option value="${d}" ${remark === d ? 'selected' : ''}>${d}</option>`).join('')}
@@ -999,14 +1015,20 @@
                     if (remarkInput && remarkInput.parentElement) remarkInput.parentElement.classList.add('hidden');
                 } else if (val === 'DISTRICT') {
                     subContainer.classList.remove('hidden');
+                    const distOpts = [..._cachedManagedDistricts, '미배정'];
                     subInputContainer.innerHTML = `
                         <select id="recordSubDistrict" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400 outline-none shadow-sm bg-white font-bold text-blue-800">
-                            <option value="581구역">581구역</option>
-                            <option value="582구역">582구역</option>
-                            <option value="583구역">583구역</option>
-                            <option value="미배정">미배정</option>
+                            ${distOpts.map(d => `<option value="${d}">${d}</option>`).join('')}
                         </select>
                     `;
+                    loadManagedDistrictOptions().then(fresh => {
+                        const sel = document.getElementById('recordSubDistrict');
+                        if (sel && Array.isArray(fresh) && fresh.length > 0) {
+                            const cur = sel.value;
+                            const opts = [...fresh, '미배정'];
+                            sel.innerHTML = opts.map(d => `<option value="${d}" ${cur === d ? 'selected' : ''}>${d}</option>`).join('');
+                        }
+                    });
                     if (remarkInput && remarkInput.parentElement) remarkInput.parentElement.classList.add('hidden');
                 } else if (val === 'CATEGORY') {
                     subContainer.classList.remove('hidden');

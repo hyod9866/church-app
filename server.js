@@ -1018,7 +1018,7 @@ app.get('/api/users/default-profile', async (req, res) => {
     res.json({ ...row, districts, calendar_feed_token: calendarFeedToken, calendar_migration_needed: calendarMigrationNeeded });
   } catch (err) {
     console.error('Failed to get default profile:', err);
-    res.json({ church: '서울중앙교회', parish: '부곡교구', district: '581구역', districts: [], calendar_feed_token: null });
+    res.json({ church: '서울중앙교회', parish: '부곡교구', district: '741구역', districts: [], calendar_feed_token: null });
   }
 });
 
@@ -6112,7 +6112,7 @@ ${cleanText}
 let cachedAssistantGeminiModel = null;
 
 async function fetchAssistantLeaderProfile() {
-    const fallback = { church: '서울중앙교회', parish: '부곡교구', districts: ['581', '582', '583'] };
+    const fallback = { church: '서울중앙교회', parish: '부곡교구', districts: ['741', '742', '743'] };
     try {
         let { data, error } = await supabase
             .from('members')
@@ -7257,7 +7257,7 @@ app.post('/api/ai/assistant', express.json(), async (req, res) => {
         const dayOfWeek = days[new Date(Date.UTC(ty, tm - 1, td)).getUTCDay()];
 
         const leaderProfile = await fetchAssistantLeaderProfile();
-        const managedDistricts = leaderProfile.districts || ['581', '582', '583'];
+        const managedDistricts = leaderProfile.districts || ['741', '742', '743'];
 
         // 최근 등록된 모임 15개를 기본 참고 컨텍스트로 제공 (스타일 및 시간 참고용)
         const { data: recentMeetings } = await supabase

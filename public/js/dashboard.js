@@ -470,9 +470,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!districts || districts.length === 0) {
             sidebarDistrictFilter.innerHTML = `
                 <option value="전체">모든 구역</option>
-                <option value="581구역">581구역</option>
-                <option value="582구역">582구역</option>
-                <option value="583구역">583구역</option>
+                <option value="741구역">741구역</option>
+                <option value="742구역">742구역</option>
+                <option value="743구역">743구역</option>
             `;
             return;
         }

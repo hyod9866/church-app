@@ -73,7 +73,7 @@
                             </div>
                             <!-- Suggestion Chips -->
                             <div class="flex flex-wrap gap-1.5 pt-1">
-                                <button type="button" class="ai-chip px-2.5 py-1 bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/40 dark:hover:bg-purple-900/60 text-purple-700 dark:text-purple-300 rounded-xl text-[11px] font-bold border border-purple-200/80 dark:border-purple-800/60 transition cursor-pointer" data-prompt="다음 주 화요일 저녁 7시 30분에 581구역모임 일정 잡아줘">
+                                <button type="button" class="ai-chip px-2.5 py-1 bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/40 dark:hover:bg-purple-900/60 text-purple-700 dark:text-purple-300 rounded-xl text-[11px] font-bold border border-purple-200/80 dark:border-purple-800/60 transition cursor-pointer" data-prompt="다음 주 화요일 저녁 7시 30분에 741구역모임 일정 잡아줘">
                                     📅 화요일 구역모임 일정 잡기
                                 </button>
                                 <button type="button" class="ai-chip px-2.5 py-1 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 rounded-xl text-[11px] font-bold border border-amber-200/80 dark:border-amber-800/60 transition cursor-pointer" data-prompt="최근 모임에 결석이 잦은 성도들 누구야?">
