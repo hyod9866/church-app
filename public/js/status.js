@@ -402,6 +402,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (data.source_url) {
             churchStaffSource.href = data.source_url;
+            churchStaffSource.innerHTML = `출처: ${escStaff(data.source_url)} <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>`;
             churchStaffSource.classList.remove('hidden');
             churchStaffSource.classList.add('inline-flex');
         } else {
@@ -414,7 +415,7 @@ document.addEventListener('DOMContentLoaded', () => {
         else if (data.sync_error) notice = `최근 업데이트 실패: ${data.sync_error}${staff.length ? ' (아래는 마지막으로 가져온 명단입니다)' : ''}`;
         churchStaffNotice.textContent = notice;
         churchStaffNotice.className = notice
-            ? 'mb-3 text-[11px] font-semibold rounded-lg px-3 py-2 bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30'
+            ? 'mb-3 text-xs md:text-sm font-semibold rounded-lg px-3 py-2 bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30'
             : 'hidden';
 
         const changes = data.changes || [];
@@ -426,9 +427,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 : c.change_type === 'removed' ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/30'
                 : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/30';
             churchStaffChanges.innerHTML = `
-                <div class="text-[11px] font-black text-slate-500 dark:text-slate-400 mb-1.5">최근 인사이동 (6개월)</div>
+                <div class="text-xs font-black text-slate-500 dark:text-slate-400 mb-1.5">최근 인사이동 (6개월)</div>
                 <div class="flex flex-wrap gap-1.5">
-                    ${changes.map(c => `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md border ${color(c)}">${fmtStaffDate(c.detected_at)} ${escStaff(c.name)} ${escStaff(c.title || '')} · ${label(c)}</span>`).join('')}
+                    ${changes.map(c => `<span class="text-xs font-bold px-2.5 py-1 rounded-md border ${color(c)}">${fmtStaffDate(c.detected_at)} ${escStaff(c.name)} ${escStaff(c.title || '')} · ${label(c)}</span>`).join('')}
                 </div>`;
             churchStaffChanges.classList.remove('hidden');
         } else {
@@ -437,23 +438,23 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (!staff.length) {
-            churchStaffBody.innerHTML = `<div class="text-xs text-slate-400 italic py-2">표시할 전도인 정보가 없습니다.</div>`;
+            churchStaffBody.innerHTML = `<div class="text-sm text-slate-400 italic py-2">표시할 전도인 정보가 없습니다.</div>`;
             return;
         }
         const roles = [];
         staff.forEach(s => { if (!roles.includes(s.role)) roles.push(s.role); });
         // 인원이 많은 직분(예: 서울중앙교회 부목사 21명)은 접어두고, 담임목사와 소수 직분만 펼쳐서 화면이 길어지지 않게 한다.
         const avatar = (s) => `
-            <div class="relative w-9 h-9 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 flex-shrink-0 flex items-center justify-center text-xs font-black text-slate-500">
+            <div class="relative w-11 h-11 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-700 flex-shrink-0 flex items-center justify-center text-sm font-black text-slate-500">
                 <span>${escStaff((s.name || '').slice(0, 1))}</span>
                 ${s.photo_url ? `<img src="${escStaff(s.photo_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="absolute inset-0 w-full h-full object-cover" onerror="this.remove()">` : ''}
             </div>`;
         const card = (s, role) => `
-            <div class="flex items-start gap-2.5 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 min-w-0">
+            <div class="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 min-w-0">
                 ${avatar(s)}
                 <div class="min-w-0">
-                    <div class="text-[13px] font-black text-slate-800 dark:text-slate-100 truncate">${escStaff(s.name)} <span class="text-[11px] font-bold text-slate-400">${escStaff(s.title || '')}</span></div>
-                    ${s.duties && s.duties !== role ? `<div class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug break-keep">${escStaff(s.duties)}</div>` : ''}
+                    <div class="text-[15px] font-black text-slate-800 dark:text-slate-100 truncate">${escStaff(s.name)} <span class="text-[13px] font-bold text-slate-400">${escStaff(s.title || '')}</span></div>
+                    ${s.duties && s.duties !== role ? `<div class="text-[13px] text-slate-500 dark:text-slate-400 leading-relaxed break-keep mt-0.5">${escStaff(s.duties)}</div>` : ''}
                 </div>
             </div>`;
         churchStaffBody.innerHTML = roles.map((role, idx) => {
@@ -461,12 +462,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const open = idx === 0 || list.length <= 6;
             return `
                 <details class="group" ${open ? 'open' : ''}>
-                    <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none flex items-center gap-1.5 text-[11px] font-black text-blue-600 dark:text-blue-400 mb-1.5">
-                        <i class="fa-solid fa-chevron-right text-[9px] transition-transform group-open:rotate-90"></i>
+                    <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none flex items-center gap-1.5 text-sm font-black text-blue-600 dark:text-blue-400 mb-2">
+                        <i class="fa-solid fa-chevron-right text-[10px] transition-transform group-open:rotate-90"></i>
                         ${escStaff(role)} <span class="text-slate-400 font-bold">${list.length}명</span>
-                        ${open ? '' : `<span class="text-slate-400 font-semibold group-open:hidden">· ${list.slice(0, 3).map(s => escStaff(s.name)).join(', ')}${list.length > 3 ? ' 외' : ''}</span>`}
+                        ${open ? '' : `<span class="text-slate-400 font-semibold text-xs md:text-sm group-open:hidden">· ${list.slice(0, 3).map(s => escStaff(s.name)).join(', ')}${list.length > 3 ? ' 외' : ''}</span>`}
                     </summary>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                         ${list.map(s => card(s, role)).join('')}
                     </div>
                 </details>`;
@@ -632,9 +633,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 
                 tableListContainer.innerHTML = `
                     <div style="overflow:hidden;border-radius:0.75rem;border:1px solid ${tblBorder};">
-                        <table style="width:100%;font-size:0.75rem;text-align:left;border-collapse:collapse;background-color:${tblBg};">
+                        <table style="width:100%;font-size:0.875rem;text-align:left;border-collapse:collapse;background-color:${tblBg};">
                             <thead>
-                                <tr style="background-color:${theadBg};border-bottom:1px solid ${tblBorder};color:${theadText};font-weight:700;text-transform:uppercase;letter-spacing:0.05em;font-size:10px;">
+                                <tr style="background-color:${theadBg};border-bottom:1px solid ${tblBorder};color:${theadText};font-weight:700;text-transform:uppercase;letter-spacing:0.05em;font-size:12px;">
                                     <th style="padding:0.875rem;">교구 명칭</th>
                                     <th style="padding:0.875rem;">교구 코드</th>
                                     <th style="padding:0.875rem;text-align:right;">구역 수</th>
@@ -684,9 +685,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 
                 tableListContainer.innerHTML = `
                     <div style="overflow:hidden;border-radius:0.75rem;border:1px solid ${tblBorder};">
-                        <table style="width:100%;font-size:0.75rem;text-align:left;border-collapse:collapse;background-color:${tblBg};">
+                        <table style="width:100%;font-size:0.875rem;text-align:left;border-collapse:collapse;background-color:${tblBg};">
                             <thead>
-                                <tr style="background-color:${theadBg};border-bottom:1px solid ${tblBorder};color:${theadText};font-weight:700;text-transform:uppercase;letter-spacing:0.05em;font-size:10px;">
+                                <tr style="background-color:${theadBg};border-bottom:1px solid ${tblBorder};color:${theadText};font-weight:700;text-transform:uppercase;letter-spacing:0.05em;font-size:12px;">
                                     <th style="padding:0.875rem;">구역 명칭</th>
                                     <th style="padding:0.875rem;text-align:right;">등록 인원</th>
                                     <th style="padding:0.875rem;text-align:center;width:3.5rem;">관리</th>

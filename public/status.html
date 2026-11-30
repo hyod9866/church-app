@@ -431,35 +431,35 @@
 
                 <!-- [2026-09-27] 전도인 현황 (교회 선택 시에만 표시) — 교회 안내 공개 페이지에서 주 1회 자동 갱신 -->
                 <div id="churchStaffPanel" class="hidden bg-white dark:bg-[#131B2E] border border-slate-200 dark:border-slate-800 rounded-2xl p-4 md:p-5 shadow-sm">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
                         <div class="flex items-center gap-2">
-                            <i class="fa-solid fa-user-tie text-blue-500"></i>
-                            <h3 class="text-sm font-black text-slate-800 dark:text-slate-100">전도인 현황</h3>
-                            <span id="churchStaffCount" class="text-[11px] font-bold text-slate-400"></span>
+                            <i class="fa-solid fa-user-tie text-blue-500 text-base"></i>
+                            <h3 class="text-base font-black text-slate-800 dark:text-slate-100">전도인 현황</h3>
+                            <span id="churchStaffCount" class="text-xs md:text-sm font-bold text-slate-400"></span>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <span id="churchStaffSyncedAt" class="text-[11px] text-slate-400"></span>
-                            <button id="churchStaffSyncBtn" type="button" class="hidden text-[11px] font-bold px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition flex items-center gap-1">
+                        <div class="flex items-center gap-2.5">
+                            <span id="churchStaffSyncedAt" class="text-xs md:text-sm text-slate-400"></span>
+                            <button id="churchStaffSyncBtn" type="button" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
                                 <i class="fa-solid fa-rotate"></i> 지금 업데이트
                             </button>
                         </div>
                     </div>
-                    <div id="churchStaffNotice" class="hidden mb-3 text-[11px] font-semibold rounded-lg px-3 py-2"></div>
+                    <div id="churchStaffNotice" class="hidden mb-3 text-xs md:text-sm font-semibold rounded-lg px-3 py-2"></div>
                     <div id="churchStaffChanges" class="hidden mb-3"></div>
-                    <div id="churchStaffBody" class="space-y-3"></div>
-                    <a id="churchStaffSource" href="#" target="_blank" rel="noopener" class="hidden mt-3 text-[11px] text-slate-400 hover:text-blue-500 items-center gap-1">
-                        출처: 교회 안내(목회자) 페이지 <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+                    <div id="churchStaffBody" class="space-y-3.5"></div>
+                    <a id="churchStaffSource" href="#" target="_blank" rel="noopener" class="hidden mt-3.5 text-xs md:text-sm text-slate-400 hover:text-blue-500 items-center gap-1.5 break-all">
+                        출처: 교회 안내(목회자) 페이지 <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
                     </a>
                 </div>
 
                 <!-- Tabs Menu -->
                 <div class="border-b border-slate-200 dark:border-slate-800">
                     <div class="flex gap-6 -mb-px">
-                        <button id="tabOrgBtn" class="border-b-2 border-blue-600 text-blue-600 pb-3 px-1 text-sm font-black flex items-center gap-2">
+                        <button id="tabOrgBtn" class="border-b-2 border-blue-600 text-blue-600 pb-3 px-1 text-[15px] font-black flex items-center gap-2">
                             <i class="fa-solid fa-users"></i> 조직 관리
                         </button>
-                        <button id="tabSermonBtn" class="border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 pb-3 px-1 text-sm font-bold flex items-center gap-2 transition">
-                            <i class="fa-solid fa-microphone"></i> 외부설교 기록 <span id="sermonBadgeCount" class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-[10px] px-2 py-0.5 rounded-full font-bold hidden border border-slate-200 dark:border-slate-700">0</span>
+                        <button id="tabSermonBtn" class="border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 pb-3 px-1 text-[15px] font-bold flex items-center gap-2 transition">
+                            <i class="fa-solid fa-microphone"></i> 외부설교 기록 <span id="sermonBadgeCount" class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs px-2 py-0.5 rounded-full font-bold hidden border border-slate-200 dark:border-slate-700">0</span>
                         </button>
                     </div>
                 </div>
@@ -471,22 +471,22 @@
                         <div class="bg-white dark:bg-[#131B2E] p-5 rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-sm flex items-center gap-4 hover-card-trigger">
                             <div class="w-12 h-12 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 rounded-xl text-xl flex items-center justify-center flex-shrink-0 shadow-inner"><i class="fa-solid fa-user-group"></i></div>
                             <div>
-                                <span class="text-[10px] font-black text-slate-400 dark:text-slate-550 block uppercase tracking-wider">소속 성도 수</span>
-                                <span id="metricMemberCount" class="text-lg font-black text-slate-800 dark:text-slate-200">0명</span>
+                                <span class="text-xs font-black text-slate-400 dark:text-slate-550 block uppercase tracking-wider">소속 성도 수</span>
+                                <span id="metricMemberCount" class="text-xl font-black text-slate-800 dark:text-slate-200">0명</span>
                             </div>
                         </div>
                         <div id="metricSubOrgCard" class="bg-white dark:bg-[#131B2E] p-5 rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-sm flex items-center gap-4 hover-card-trigger">
                             <div class="w-12 h-12 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-xl text-xl flex items-center justify-center flex-shrink-0 shadow-inner"><i class="fa-solid fa-network-wired"></i></div>
                             <div>
-                                <span id="metricSubOrgTitle" class="text-[10px] font-black text-slate-400 dark:text-slate-550 block uppercase tracking-wider font-bold">하위 교구</span>
-                                <span id="metricSubOrgCount" class="text-lg font-black text-slate-800 dark:text-slate-200">0개</span>
+                                <span id="metricSubOrgTitle" class="text-xs font-black text-slate-400 dark:text-slate-550 block uppercase tracking-wider font-bold">하위 교구</span>
+                                <span id="metricSubOrgCount" class="text-xl font-black text-slate-800 dark:text-slate-200">0개</span>
                             </div>
                         </div>
                         <div class="bg-white dark:bg-[#131B2E] p-5 rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-sm flex items-center gap-4 hover-card-trigger">
                             <div class="w-12 h-12 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-xl text-xl flex items-center justify-center flex-shrink-0 shadow-inner"><i class="fa-solid fa-shield-halved"></i></div>
                             <div>
-                                <span class="text-[10px] font-black text-slate-400 dark:text-slate-550 block uppercase tracking-wider">직분자 비율</span>
-                                <span id="metricOfficerRatio" class="text-lg font-black text-slate-800 dark:text-slate-200">0%</span>
+                                <span class="text-xs font-black text-slate-400 dark:text-slate-550 block uppercase tracking-wider">직분자 비율</span>
+                                <span id="metricOfficerRatio" class="text-xl font-black text-slate-800 dark:text-slate-200">0%</span>
                             </div>
                         </div>
                     </div>
@@ -494,9 +494,9 @@
                     <!-- Inner actions and tables -->
                     <div class="bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-100 dark:border-slate-800/80 shadow-sm overflow-hidden flex flex-col">
                         <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-900/40">
-                            <h3 id="tableSectionTitle" class="font-extrabold text-slate-800 dark:text-slate-200 text-sm">하위 조직 리스트</h3>
-                            <button id="addSubOrgBtn" class="bg-blue-600 text-white text-xs px-3.5 py-2 rounded-xl font-bold shadow-md shadow-blue-100 dark:shadow-none hover:bg-blue-700 hover:shadow-none transition-all flex items-center gap-1.5">
-                                <i class="fa-solid fa-plus text-[10px]"></i> 하위 조직 추가
+                            <h3 id="tableSectionTitle" class="font-extrabold text-slate-800 dark:text-slate-200 text-base">하위 조직 리스트</h3>
+                            <button id="addSubOrgBtn" class="bg-blue-600 text-white text-xs md:text-sm px-3.5 py-2 rounded-xl font-bold shadow-md shadow-blue-100 dark:shadow-none hover:bg-blue-700 hover:shadow-none transition-all flex items-center gap-1.5">
+                                <i class="fa-solid fa-plus text-xs"></i> 하위 조직 추가
                             </button>
                         </div>
                         <div id="tableListContainer" class="p-2 overflow-x-auto">
@@ -671,6 +671,6 @@
 
     <!-- Scripts -->
     <script src="/js/theme.js?v=final-theme-fix-10"></script>
-    <script src="/js/status.js"></script>
+    <script src="/js/status.js?v=20261130-v1"></script>
 </body>
 </html>
