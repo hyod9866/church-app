@@ -85,6 +85,14 @@
         if (mode === 'check') window.attCloseTestimonyPanel();
     };
 
+    // 간증 입력칸(textarea): 기본 3줄, 내용이 길어지면 최대 높이까지 자동 확장
+    window.attAutoGrowTestimony = function (el) {
+        if (!el || el.tagName !== 'TEXTAREA') return;
+        el.style.height = 'auto';
+        const max = 208; // 13rem
+        el.style.height = Math.min(Math.max(el.scrollHeight, 88), max) + 'px';
+    };
+
     window.attOpenTestimonyPanel = function (row) {
         const panel = $id('testimonyPanel');
         if (!panel || !row) return;
@@ -103,7 +111,7 @@
         const pEl = $id('testimonyPanelPos'); if (pEl) pEl.textContent = idx >= 0 ? `${idx + 1}/${list.length}` : '';
         const input = $id('testimonyPanelInput');
         const t = rowTestInput(row);
-        if (input) { input.value = t ? t.value : ''; }
+        if (input) { input.value = t ? t.value : ''; window.attAutoGrowTestimony(input); }
         panelBaseline = (t ? t.value : '').trim();
         const savedEl = $id('testimonyPanelSaved');
         if (savedEl) savedEl.classList.add('hidden');
@@ -176,6 +184,7 @@
         const input = $id('testimonyPanelInput');
         if (input) {
             input.oninput = () => {
+                window.attAutoGrowTestimony(input);
                 const row = mainRows().find(r => r.dataset.id === window.__attCurrentRowId);
                 if (!row) return;
                 const t = rowTestInput(row);
@@ -190,7 +199,9 @@
             };
             input.onblur = () => flushTestimonyAutoSave();
             input.onkeydown = (e) => {
-                if (e.key === 'Enter') { e.preventDefault(); window.attNav(1); }
+                // 한글 조합 중 Enter(조합 확정)는 "다음 사람"으로 넘기지 않는다. Shift+Enter는 줄바꿈.
+                if (e.isComposing || e.keyCode === 229) return;
+                if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); window.attNav(1); }
             };
         }
         const prev = $id('testimonyPrevBtn');
@@ -463,13 +474,15 @@ function injectEditorElements() {
                         <button type="button" id="testimonyPanelClose" class="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-bold">✕</button>
                     </div>
                 </div>
-                <input type="text" id="testimonyPanelInput" class="w-full border border-slate-200 dark:border-slate-700/60 rounded-xl px-3 py-2.5 text-sm text-slate-800 dark:text-slate-100 bg-slate-50 dark:bg-[#1b253b] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500" placeholder="간증/기록 입력 후 Enter 또는 '다음'..." autocomplete="off">
+                <textarea id="testimonyPanelInput" rows="3" class="w-full border border-slate-200 dark:border-slate-700/60 rounded-xl px-3 py-2.5 text-sm md:text-base leading-relaxed text-slate-800 dark:text-slate-100 bg-slate-50 dark:bg-[#1b253b] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 resize-none" style="min-height:5.5rem;max-height:13rem" placeholder="간증/기록 입력 (Enter: 다음 사람, Shift+Enter: 줄바꿈)" autocomplete="off"></textarea>
             </div>
             <div class="p-4 pb-6 md:pb-4 bg-slate-50 dark:bg-[#131B2E] border-t border-slate-100 dark:border-slate-800/50 flex gap-2.5"><button id="deleteMeeting" class="w-14 h-12 flex items-center justify-center bg-red-50 hover:bg-red-100 dark:bg-red-950/20 dark:hover:bg-red-900/35 active:scale-[0.98] text-red-500 dark:text-red-400 rounded-xl transition-all hidden"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button><button id="cancelMeeting" class="flex-1 bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-750 border border-slate-200 dark:border-slate-700/60 py-3 rounded-xl font-bold text-sm text-slate-700 dark:text-slate-300 active:scale-[0.98] transition-all">취소</button><button id="saveMeeting" class="flex-[2] bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white py-3 rounded-xl font-black text-sm shadow-md active:scale-[0.98] transition-all">저장하기</button></div>
         </div>
         `;
         container.insertAdjacentHTML('beforeend', modalHTML);
     }
+
+    initMeetingPopupMode();
 
     // 2. Inject extraMemberSearchModal if not exists
     if (!document.getElementById('extraMemberSearchModal')) {
@@ -514,6 +527,79 @@ function injectEditorElements() {
         `;
         document.body.insertAdjacentHTML('beforeend', recConfirmHTML);
     }
+}
+
+// ===== 기록 수정/등록 팝업 모드 (달력 화면, 아이패드 출석·간증 입력 편의) =====
+// 달력(index.html)에서만: 우측 450px 슬라이드 패널 대신 화면 중앙의 큰 팝업으로 표시한다.
+// 상세보기 패널(meetingDetailPanel)은 기존 슬라이드 그대로 두고, 편집 모달(meetingModal)이 열려 있을 때만 적용.
+function initMeetingPopupMode() {
+    const p = window.location.pathname;
+    const isCalendarPage = (p === '/' || p.endsWith('/index.html'));
+    if (!isCalendarPage) return;
+    const container = document.getElementById('meetingPanelsContainer');
+    const modal = document.getElementById('meetingModal');
+    if (!container || !modal || container._popupModeBound) return;
+    container._popupModeBound = true;
+
+    if (!document.getElementById('meetingPopupModeStyle')) {
+        const st = document.createElement('style');
+        st.id = 'meetingPopupModeStyle';
+        st.textContent = `
+            #meetingPanelsContainer.meeting-popup-mode:not(.hidden) {
+                position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important;
+                transform: none !important; transition: none !important;
+                display: flex !important; align-items: center; justify-content: center;
+                padding: 16px; border: none !important; box-shadow: none !important;
+                background: rgba(15, 23, 42, 0.55) !important; backdrop-filter: blur(3px);
+                z-index: 70;
+            }
+            #meetingPanelsContainer.meeting-popup-mode > #meetingModal {
+                flex: none !important; width: min(960px, 96vw); height: min(94vh, 920px);
+                background: #ffffff; border-radius: 22px; overflow: hidden;
+                box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35);
+            }
+            .dark #meetingPanelsContainer.meeting-popup-mode > #meetingModal { background: #131B2E; }
+            #meetingPanelsContainer.meeting-popup-mode #attendanceList .grid-cols-5 {
+                grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px;
+            }
+            #meetingPanelsContainer.meeting-popup-mode #attendanceList .attend-chip {
+                min-height: 46px; border-radius: 12px;
+            }
+            #meetingPanelsContainer.meeting-popup-mode #attendanceList .att-name { font-size: 15px; }
+            #meetingPanelsContainer.meeting-popup-mode #attendanceList { max-height: none !important; }
+            #meetingPanelsContainer.meeting-popup-mode #testimonyPanel { padding: 14px 20px 10px; }
+            @media (max-width: 640px) {
+                #meetingPanelsContainer.meeting-popup-mode:not(.hidden) { padding: 0; }
+                #meetingPanelsContainer.meeting-popup-mode > #meetingModal {
+                    width: 100vw; height: 100vh; border-radius: 0;
+                }
+                #meetingPanelsContainer.meeting-popup-mode #attendanceList .grid-cols-5 {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                }
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
+    const sync = () => {
+        container.classList.toggle('meeting-popup-mode', !modal.classList.contains('hidden'));
+    };
+    new MutationObserver(sync).observe(modal, { attributes: true, attributeFilter: ['class'] });
+    sync();
+
+    // 팝업 바깥(어두운 배경) 클릭 시 닫기 — 저장 안 된 변경이 있으면 기존 확인창이 뜬다
+    container.addEventListener('click', (e) => {
+        if (e.target === container && container.classList.contains('meeting-popup-mode')) {
+            const cancelBtn = document.getElementById('cancelMeeting');
+            if (cancelBtn) cancelBtn.click();
+        }
+    });
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initMeetingPopupMode);
+} else {
+    initMeetingPopupMode();
 }
 
 // Helpers
