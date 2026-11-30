@@ -190,24 +190,27 @@
             if (firstMsg) messages.appendChild(firstMsg);
         });
 
-        // 텍스트 전송
-        const sendMessage = async () => {
+        // 텍스트 전송 (retryText가 있으면 사용자 말풍선을 중복 추가하지 않고 재시도)
+        const sendMessage = async (retryText = null) => {
             if (isSending) return;
-            const text = input.value.trim();
+            const text = (typeof retryText === 'string' ? retryText : input.value).trim();
             if (!text) return;
-            input.value = '';
-            resizeInput();
+            if (typeof retryText !== 'string') {
+                input.value = '';
+                resizeInput();
+                appendUserMessage(text);
+                scrollToBottom();
+            }
             isSending = true;
             sendBtn.disabled = true;
             sendBtn.classList.add('opacity-50');
 
-            // 사용자 메시지 렌더링
-            appendUserMessage(text);
-            scrollToBottom();
-
             // AI 로딩 상태 표시
             const loadingId = appendLoadingMessage();
             scrollToBottom();
+
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 30000);
 
             try {
                 const savedKey = localStorage.getItem('GEMINI_API_KEY') || '';
@@ -219,6 +222,7 @@
                         'Content-Type': 'application/json',
                         'x-gemini-key': savedKey
                     },
+                    signal: controller.signal,
                     body: JSON.stringify({
                         message: text,
                         history: chatHistory.slice(-10),
@@ -226,7 +230,20 @@
                     })
                 });
 
-                const data = await res.json();
+                const contentType = res.headers.get('content-type') || '';
+                if (!contentType.includes('application/json')) {
+                    if (res.status === 504 || res.status === 502) {
+                        throw new Error('서버 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.');
+                    }
+                    throw new Error(`서버에서 올바른 응답을 받지 못했습니다 (HTTP ${res.status}).`);
+                }
+
+                let data;
+                try {
+                    data = await res.json();
+                } catch (parseErr) {
+                    throw new Error('응답 데이터를 해석하는 중 오류가 발생했습니다. 다시 시도해 주세요.');
+                }
                 removeLoadingMessage(loadingId);
 
                 if (!res.ok || !data.success) {
@@ -269,8 +286,12 @@
 
             } catch (err) {
                 removeLoadingMessage(loadingId);
-                appendBotMessage(`⚠️ 오류가 발생했습니다: ${err.message}`);
+                const msg = err.name === 'AbortError'
+                    ? '응답이 없습니다(30초 초과). 네트워크 상태를 확인하고 다시 시도해 주세요.'
+                    : (err.message || '요청 처리 중 오류가 발생했습니다.');
+                appendErrorWithRetry(msg, text);
             } finally {
+                clearTimeout(timeoutId);
                 isSending = false;
                 sendBtn.disabled = false;
                 sendBtn.classList.remove('opacity-50');
@@ -363,10 +384,34 @@
             const div = document.createElement('div');
             div.className = 'flex justify-end';
             div.innerHTML = `
-                <div class="p-3 bg-purple-600 text-white rounded-2xl rounded-tr-sm shadow-sm max-w-[85%] whitespace-pre-wrap leading-relaxed">
+                <div class="p-3 bg-purple-600 text-white rounded-2xl rounded-tr-sm shadow-sm max-w-[85%] whitespace-pre-wrap leading-relaxed text-left break-keep" style="overflow-wrap: anywhere;">
                     ${escapeHtml(text)}
                 </div>
             `;
+            messages.appendChild(div);
+        }
+
+        function appendErrorWithRetry(errorMessage, retryText) {
+            const div = document.createElement('div');
+            div.className = 'flex gap-2.5 items-start';
+            div.innerHTML = `
+                <div class="w-7 h-7 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-sm">!</div>
+                <div class="space-y-2 max-w-[85%]">
+                    <div class="p-3 bg-rose-50 dark:bg-rose-950/30 rounded-2xl rounded-tl-sm shadow-sm border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 leading-relaxed text-xs">
+                        <p class="font-bold">⚠️ ${escapeHtml(errorMessage)}</p>
+                        <button type="button" class="ai-retry-btn mt-2 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] transition cursor-pointer shadow-sm">
+                            다시 시도
+                        </button>
+                    </div>
+                </div>
+            `;
+            const btn = div.querySelector('.ai-retry-btn');
+            if (btn) {
+                btn.addEventListener('click', () => {
+                    div.remove();
+                    sendMessage(retryText);
+                });
+            }
             messages.appendChild(div);
         }
 

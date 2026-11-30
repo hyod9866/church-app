@@ -47,6 +47,52 @@
     };
 
     let _cachedManagedDistricts = ['741구역', '742구역', '743구역'];
+    let _lastLoadedRecords = [];
+    const _parishDistrictsCache = new Map();
+
+    function escapeHtmlForEdit(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function getKstTodayForEdit() {
+        try {
+            return new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
+            }).format(new Date());
+        } catch (e) {
+            return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().split('T')[0];
+        }
+    }
+
+    function showMemberEditToast(message, undoCallback = null) {
+        let toast = document.getElementById('memberEditToast');
+        if (toast) toast.remove();
+        toast = document.createElement('div');
+        toast.id = 'memberEditToast';
+        toast.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] bg-slate-900 dark:bg-slate-800 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700/60 flex items-center gap-3 text-xs md:text-sm font-bold transition-all duration-200';
+        toast.innerHTML = `<span>${escapeHtmlForEdit(message)}</span>`;
+        if (typeof undoCallback === 'function') {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'px-2.5 py-1 rounded-lg bg-blue-500 hover:bg-blue-600 text-white text-xs font-black cursor-pointer transition';
+            btn.textContent = '되돌리기';
+            btn.onclick = async () => {
+                btn.disabled = true;
+                btn.textContent = '복구 중...';
+                try { await undoCallback(); } finally { toast.remove(); }
+            };
+            toast.appendChild(btn);
+        }
+        document.body.appendChild(toast);
+        setTimeout(() => { if (toast && toast.parentNode) toast.remove(); }, 5000);
+    }
+
     async function loadManagedDistrictOptions() {
         try {
             const prof = typeof window.getAdminSettings === 'function'
@@ -59,6 +105,49 @@
         return _cachedManagedDistricts;
     }
     loadManagedDistrictOptions();
+
+    async function getDistrictOptionsForMember(member, dateStr) {
+        const parishName = member && member.parish ? String(member.parish).trim() : '';
+        const churchName = member && member.church ? String(member.church).trim() : '서울중앙교회';
+        const effectiveDate = dateStr || getKstTodayForEdit();
+        if (churchName === '서울중앙교회' && parishName === '부곡교구' && effectiveDate <= '2026-11-30') {
+            return ['581구역', '582구역', '583구역'];
+        }
+        if (parishName && parishName !== '교구정보없음' && parishName !== '미배정') {
+            const cacheKey = `${churchName}|${parishName}`;
+            if (_parishDistrictsCache.has(cacheKey)) return _parishDistrictsCache.get(cacheKey);
+            try {
+                const churches = await fetch('/api/churches/all').then(r => r.ok ? r.json() : []);
+                const matchedChurch = (churches || []).find(c => c.name === churchName);
+                if (matchedChurch) {
+                    const parishes = await fetchParishesForEdit(matchedChurch.id);
+                    const matchedParish = (parishes || []).find(p => p.name === parishName);
+                    if (matchedParish) {
+                        const dists = await fetchDistrictsForEdit(matchedParish.id);
+                        if (Array.isArray(dists) && dists.length > 0) {
+                            const names = dists.map(d => d.name);
+                            _parishDistrictsCache.set(cacheKey, names);
+                            return names;
+                        }
+                    }
+                }
+            } catch (e) {}
+        }
+        return await loadManagedDistrictOptions();
+    }
+
+    window.syncFellowshipToggleBtn = function(member) {
+        const btn = document.getElementById('deleteMemberBtn');
+        if (!btn || !member) return;
+        const isInactive = member.status === 'inactive';
+        if (isInactive) {
+            btn.textContent = '교제 나옴 (복구)';
+            btn.className = 'px-5 py-3 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 active:scale-[0.98] transition-all rounded-xl font-bold mr-auto text-sm';
+        } else {
+            btn.textContent = '교제안나옴';
+            btn.className = 'px-5 py-3 text-red-600 bg-red-50 hover:bg-red-100 active:scale-[0.98] transition-all rounded-xl font-bold mr-auto text-sm';
+        }
+    };
 
     async function fetchChurchesForEdit() { const res = await fetch('/api/churches'); return await res.json(); }
     async function fetchParishesForEdit(churchId) { const res = await fetch(`/api/parishes?church_id=${churchId}`); return await res.json(); }
@@ -311,7 +400,16 @@
             if (!districts.includes('미배정')) districts.push('미배정');
             return `
                 <select id="edit-rec-remark-val-${idSuffix}" class="w-full border border-slate-200 focus:ring-1 focus:ring-blue-500 rounded px-1.5 py-1 text-[11px] bg-white outline-none font-bold cursor-pointer">
-                    ${districts.map(d => `<option value="${d}" ${remark === d ? 'selected' : ''}>${d}</option>`).join('')}
+                    ${districts.map(d => `<option value="${escapeHtmlForEdit(d)}" ${remark === d ? 'selected' : ''}>${escapeHtmlForEdit(d)}</option>`).join('')}
+                </select>
+            `;
+        } else if (status === 'FELLOWSHIP') {
+            const opts = [{ v: '안나옴', l: '교제 안나옴' }, { v: '나옴', l: '교제 나옴' }];
+            const selectedVal = remark.includes('안나옴') ? '안나옴' : (remark.includes('나옴') ? '나옴' : '');
+            return `
+                <select id="edit-rec-remark-val-${idSuffix}" class="w-full border border-slate-200 focus:ring-1 focus:ring-blue-500 rounded px-1.5 py-1 text-[11px] bg-white outline-none font-bold cursor-pointer">
+                    <option value="">선택하세요</option>
+                    ${opts.map(o => `<option value="${o.v}" ${selectedVal === o.v ? 'selected' : ''}>${o.l}</option>`).join('')}
                 </select>
             `;
         } else if (status === 'CATEGORY') {
@@ -457,6 +555,7 @@
     };
 
     function renderEditModalRecords(recs) {
+        _lastLoadedRecords = Array.isArray(recs) ? recs : [];
         const currentMemberData = getMember();
         const targets = ['editModalRecordTableBody', 'recordTableBody'];
         targets.forEach(targetId => {
@@ -469,7 +568,7 @@
                     return `
                         <tr class="text-[12px] border-b border-gray-50 bg-amber-50/30 transition">
                             <td class="p-2">
-                                <input type="date" value="${r.date}" id="edit-rec-date-${targetId}-${r.id || idx}" class="w-full border border-slate-200 focus:ring-1 focus:ring-blue-500 rounded px-1.5 py-1 text-[11px] outline-none font-bold">
+                                <input type="date" value="${escapeHtmlForEdit(r.date)}" id="edit-rec-date-${targetId}-${r.id || idx}" class="w-full border border-slate-200 focus:ring-1 focus:ring-blue-500 rounded px-1.5 py-1 text-[11px] outline-none font-bold">
                             </td>
                             <td class="p-2">
                                 <select id="edit-rec-status-${targetId}-${r.id || idx}" class="w-full border border-slate-200 focus:ring-1 focus:ring-blue-500 rounded px-1 py-1 text-[11px] bg-white outline-none font-bold cursor-pointer" onchange="onRecordStatusChange('${targetId}', ${r.id || idx}, this)">
@@ -494,9 +593,9 @@
                 } else {
                     return `
                         <tr class="text-[12px] border-b border-gray-50 hover:bg-gray-50 transition">
-                            <td class="p-2 text-gray-500">${r.date}</td>
-                            <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[9px] font-black border bg-slate-50">${RECORD_STATUS_MAP[r.status] || r.status}</span></td>
-                            <td class="p-2 text-gray-700 font-bold">${r.remark || ''}</td>
+                            <td class="p-2 text-gray-500">${escapeHtmlForEdit(r.date)}</td>
+                            <td class="p-2"><span class="px-1.5 py-0.5 rounded text-[9px] font-black border bg-slate-50">${escapeHtmlForEdit(RECORD_STATUS_MAP[r.status] || r.status)}</span></td>
+                            <td class="p-2 text-gray-700 font-bold">${escapeHtmlForEdit(r.remark || '')}</td>
                             <td class="p-2 text-right whitespace-nowrap">
                                 <button type="button" class="text-blue-500 hover:text-blue-700 font-bold p-1 mr-1 transition" onclick="startRecordEdit(${currentMemberData ? r.id : idx})">
                                     <svg class="w-3.5 h-3.5 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.232 5.232l3.536 3.536m-2.036-2.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
@@ -853,7 +952,15 @@
                     }
                 });
             }
-            if (sec) { sec.classList.remove('hidden'); if (recordDate) recordDate.value = new Date().toISOString().split('T')[0]; }
+            if (sec) { sec.classList.remove('hidden'); if (recordDate) recordDate.value = getKstTodayForEdit(); }
+        }
+        const recStatusEl = document.getElementById('recordStatus');
+        if (recStatusEl) {
+            if (!recStatusEl.querySelector('option[value=""]')) {
+                recStatusEl.insertAdjacentHTML('afterbegin', '<option value="">상황 선택</option>');
+            }
+            recStatusEl.value = '';
+            recStatusEl.dispatchEvent(new Event('change'));
         }
         memberAddModal.classList.remove('hidden');
     }
@@ -909,23 +1016,55 @@
             });
         }
 
-        // "교제안나옴" (비활성 처리) — 프로필 조회 모달에서 실행
+        // "교제안나옴" ↔ "교제 나옴 (복구)" 양방향 토글 — 프로필 조회 모달에서 실행
         if (deleteMemberBtn) {
             deleteMemberBtn.addEventListener('click', async () => {
                 const currentMemberData = getMember();
                 if (!currentMemberData) return;
-                if (!confirm(`정말 [${currentMemberData.name}] 성도님을 '교제안나옴' 상태로 변경하시겠습니까?`)) return;
+                const isInactive = currentMemberData.status === 'inactive';
+                const targetRemark = isInactive ? '나옴' : '안나옴';
+                const targetLabel = isInactive ? '교제 나옴' : '교제 안나옴';
+                const confirmMsg = isInactive
+                    ? `[${currentMemberData.name}] 성도님을 '교제 나옴' 상태로 복구하시겠습니까?`
+                    : `정말 [${currentMemberData.name}] 성도님을 '교제안나옴' 상태로 변경하시겠습니까?`;
+                if (!confirm(confirmMsg)) return;
+
+                deleteMemberBtn.disabled = true;
                 try {
-                    const res = await fetch(`/api/members/${currentMemberData.id}`, {
-                        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ ...currentMemberData, status: 'inactive' })
+                    const todayStr = getKstTodayForEdit();
+                    const res = await fetch(`/api/members/${currentMemberData.id}/records`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ date: todayStr, status: 'FELLOWSHIP', remark: targetRemark })
                     });
                     if (res.ok) {
-                        alert('성공적으로 변경되었습니다.');
-                        if (memberHistoryModal) memberHistoryModal.classList.add('hidden');
+                        const created = await res.json().catch(() => ({}));
+                        currentMemberData.status = isInactive ? 'active' : 'inactive';
+                        if (typeof window.syncFellowshipToggleBtn === 'function') {
+                            window.syncFellowshipToggleBtn(currentMemberData);
+                        }
                         refreshList();
-                    } else { alert('처리에 실패하였습니다.'); }
-                } catch (err) { console.error(err); alert('오류가 발생했습니다.'); }
+                        if (created && created.id) {
+                            showMemberEditToast(`교제 상태를 '${targetLabel}'으로 변경했습니다.`, async () => {
+                                await fetch(`/api/members/records/${created.id}`, { method: 'DELETE' });
+                                refreshList();
+                                refreshHistoryModal(currentMemberData.id);
+                            });
+                        } else {
+                            showMemberEditToast(`교제 상태를 '${targetLabel}'으로 변경했습니다.`);
+                        }
+                        if (memberHistoryModal && !memberHistoryModal.classList.contains('hidden')) {
+                            refreshHistoryModal(currentMemberData.id);
+                        }
+                    } else {
+                        alert('처리에 실패하였습니다.');
+                    }
+                } catch (err) {
+                    console.error(err);
+                    alert('오류가 발생했습니다.');
+                } finally {
+                    deleteMemberBtn.disabled = false;
+                }
             });
         }
 
@@ -949,13 +1088,23 @@
         // "새 기록 추가" 패널
         if (addRecordBtn) {
             addRecordBtn.addEventListener('click', async () => {
+                if (addRecordBtn.disabled) return;
                 const currentMemberData = getMember();
-                const date = recordDate.value, statusKey = recordStatus.value;
-                let remark = recordRemark.value.trim();
+                const date = recordDate ? recordDate.value : '';
+                const statusKey = recordStatus ? recordStatus.value : '';
+                let remark = recordRemark ? recordRemark.value.trim() : '';
+
+                if (!date) return alert('날짜를 선택하세요.');
+                if (!statusKey) return alert('상황을 선택하세요.');
 
                 if (statusKey === 'DISTRICT') {
                     const subDist = document.getElementById('recordSubDistrict');
-                    if (subDist) remark = subDist.value;
+                    remark = subDist ? subDist.value.trim() : '';
+                    if (!remark) return alert('이동할 구역을 선택하세요.');
+                } else if (statusKey === 'FELLOWSHIP') {
+                    const subFel = document.getElementById('recordSubFellowship');
+                    remark = subFel ? subFel.value.trim() : '';
+                    if (!remark) return alert('교제 상태(나옴/안나옴)를 선택하세요.');
                 } else if (statusKey === 'CATEGORY') {
                     const subCat = document.getElementById('recordSubCategory');
                     if (subCat) remark = subCat.value;
@@ -977,27 +1126,64 @@
                     } else { remark = cName; }
                 } else if (statusKey === 'PARISH_MOVE') {
                     const p = document.getElementById('subParish');
-                    remark = p.options[p.selectedIndex]?.text || '';
+                    remark = p && p.options[p.selectedIndex] ? p.options[p.selectedIndex].text : '';
                     if (!remark || remark === '교구 선택' || remark === '교구 정보 없음') return alert('이동할 교구를 선택하세요.');
                 }
 
-                if (!date || !statusKey || !remark) return;
+                if (!remark) return alert('세부 내용을 입력하세요.');
+
+                const existingList = currentMemberData ? _lastLoadedRecords : pendingRecords;
+                const isDuplicate = (existingList || []).some(r =>
+                    r.date === date && r.status === statusKey && (r.remark || '').trim() === remark
+                );
+                if (isDuplicate) {
+                    if (!confirm('이미 같은 날짜·상황·내용의 기록이 있습니다. 그래도 추가할까요?')) return;
+                }
 
                 if (currentMemberData) {
+                    const origBtnText = addRecordBtn.textContent;
+                    addRecordBtn.disabled = true;
+                    addRecordBtn.textContent = '저장 중...';
                     try {
-                        const res = await fetch(`/api/members/${currentMemberData.id}/records`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, status: statusKey, remark }) });
+                        const res = await fetch(`/api/members/${currentMemberData.id}/records`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ date, status: statusKey, remark })
+                        });
                         if (res.ok) {
+                            if (statusKey === 'PARISH_MOVE') {
+                                currentMemberData.parish = remark.split('>')[0].trim();
+                                _parishDistrictsCache.clear();
+                            } else if (statusKey === 'DISTRICT' && date <= getKstTodayForEdit()) {
+                                currentMemberData.district = remark;
+                            } else if (statusKey === 'FELLOWSHIP' && date <= getKstTodayForEdit()) {
+                                currentMemberData.status = remark.includes('안나옴') ? 'inactive' : 'active';
+                                if (typeof window.syncFellowshipToggleBtn === 'function') {
+                                    window.syncFellowshipToggleBtn(currentMemberData);
+                                }
+                            }
                             fetch(`/api/members/${currentMemberData.id}/records`).then(r => r.json()).then(recs => renderEditModalRecords(recs));
                             refreshList();
-                            recordRemark.value = '';
-                            recordStatus.dispatchEvent(new Event('change'));
+                            if (recordRemark) recordRemark.value = '';
+                            if (recordStatus) recordStatus.dispatchEvent(new Event('change'));
+                            showMemberEditToast('인적사항 기록을 등록했습니다.');
+                        } else {
+                            const errBody = await res.json().catch(() => ({}));
+                            alert(`기록 등록 실패: ${errBody.error || '서버 오류'}`);
                         }
-                    } catch (e) { console.error(e); }
+                    } catch (e) {
+                        console.error(e);
+                        alert('기록 등록 중 통신 오류가 발생했습니다.');
+                    } finally {
+                        addRecordBtn.disabled = false;
+                        addRecordBtn.textContent = origBtnText;
+                    }
                 } else {
                     pendingRecords.push({ date, status: statusKey, remark });
                     renderEditModalRecords(pendingRecords);
-                    recordRemark.value = '';
-                    recordStatus.dispatchEvent(new Event('change'));
+                    if (recordRemark) recordRemark.value = '';
+                    if (recordStatus) recordStatus.dispatchEvent(new Event('change'));
+                    showMemberEditToast('추가할 기록 목록에 담았습니다.');
                 }
             });
         }
@@ -1009,26 +1195,38 @@
                 const subInputContainer = document.getElementById('recordSubStatusInputContainer');
                 const remarkInput = recordRemark;
 
-                if (val === 'CHURCH_IN' || val === 'CHURCH_MOVE' || val === 'PARISH_MOVE') {
+                if (!val) {
+                    subContainer.classList.add('hidden');
+                    subInputContainer.innerHTML = '';
+                    if (remarkInput && remarkInput.parentElement) remarkInput.parentElement.classList.add('hidden');
+                } else if (val === 'CHURCH_IN' || val === 'CHURCH_MOVE' || val === 'PARISH_MOVE') {
                     subContainer.classList.remove('hidden');
                     setupOrgSelectors(subInputContainer, val);
                     if (remarkInput && remarkInput.parentElement) remarkInput.parentElement.classList.add('hidden');
                 } else if (val === 'DISTRICT') {
                     subContainer.classList.remove('hidden');
-                    const distOpts = [..._cachedManagedDistricts, '미배정'];
                     subInputContainer.innerHTML = `
                         <select id="recordSubDistrict" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400 outline-none shadow-sm bg-white font-bold text-blue-800">
-                            ${distOpts.map(d => `<option value="${d}">${d}</option>`).join('')}
+                            <option value="">구역 불러오는 중...</option>
                         </select>
                     `;
-                    loadManagedDistrictOptions().then(fresh => {
+                    const targetDate = recordDate ? recordDate.value : getKstTodayForEdit();
+                    getDistrictOptionsForMember(getMember(), targetDate).then(fresh => {
                         const sel = document.getElementById('recordSubDistrict');
-                        if (sel && Array.isArray(fresh) && fresh.length > 0) {
-                            const cur = sel.value;
-                            const opts = [...fresh, '미배정'];
-                            sel.innerHTML = opts.map(d => `<option value="${d}" ${cur === d ? 'selected' : ''}>${d}</option>`).join('');
-                        }
+                        if (!sel) return;
+                        const opts = [...(Array.isArray(fresh) ? fresh : []), '미배정'];
+                        sel.innerHTML = `<option value="">이동할 구역 선택</option>` + opts.map(d => `<option value="${escapeHtmlForEdit(d)}">${escapeHtmlForEdit(d)}</option>`).join('');
                     });
+                    if (remarkInput && remarkInput.parentElement) remarkInput.parentElement.classList.add('hidden');
+                } else if (val === 'FELLOWSHIP') {
+                    subContainer.classList.remove('hidden');
+                    subInputContainer.innerHTML = `
+                        <select id="recordSubFellowship" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400 outline-none shadow-sm bg-white font-bold text-blue-800">
+                            <option value="">교제 상태 선택</option>
+                            <option value="안나옴">교제 안나옴</option>
+                            <option value="나옴">교제 나옴</option>
+                        </select>
+                    `;
                     if (remarkInput && remarkInput.parentElement) remarkInput.parentElement.classList.add('hidden');
                 } else if (val === 'CATEGORY') {
                     subContainer.classList.remove('hidden');
@@ -1073,6 +1271,14 @@
                     subContainer.classList.add('hidden');
                     subInputContainer.innerHTML = '';
                     if (remarkInput && remarkInput.parentElement) remarkInput.parentElement.classList.remove('hidden');
+                }
+            });
+        }
+
+        if (recordDate && recordStatus) {
+            recordDate.addEventListener('change', () => {
+                if (recordStatus.value === 'DISTRICT') {
+                    recordStatus.dispatchEvent(new Event('change'));
                 }
             });
         }

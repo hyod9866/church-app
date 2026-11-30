@@ -478,14 +478,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 return currentSort.direction === 'asc' ? String(vA).localeCompare(String(vB)) : String(vB).localeCompare(String(vA));
             });
         }
+        const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
         const fidN = {}; allMembersData.forEach(m => { if (m.family_id !== null) { if (!fidN[m.family_id]) fidN[m.family_id] = []; fidN[m.family_id].push(m.name.trim()); } });
         tableBody.innerHTML = filteredMembersData.map((m, index) => {
             const fEnt = sortFamilyRelations((m.family_relation || '').split(',').map(s => s.trim()).filter(s => s));
             const lNames = (m.family_id !== null && fidN[m.family_id]) ? fidN[m.family_id] : [];
-            const fHtml = fEnt.map(e => { const match = e.match(/^(.+?)\(/); const name = match ? match[1].trim() : e.trim(); const isL = lNames.includes(name) && name !== m.name.trim(); return `<span class="${isL ? 'text-blue-700 font-black' : 'text-gray-600 font-medium'}">${e}</span>`; }).join(', ') || '-';
+            const fHtml = fEnt.map(e => { const match = e.match(/^(.+?)\(/); const name = match ? match[1].trim() : e.trim(); const isL = lNames.includes(name) && name !== m.name.trim(); return `<span class="${isL ? 'text-blue-700 font-black' : 'text-gray-600 font-medium'}">${esc(e)}</span>`; }).join(', ') || '-';
             
             const indexCol = isEditSortMode 
-                ? `<button type="button" class="bg-blue-100 hover:bg-blue-200 text-blue-800 text-[11px] px-2 py-0.5 rounded font-black shadow-sm transition active:scale-95" onclick="moveMemberIndex(${index}, '${m.name}')">${index + 1} ⇄</button>`
+                ? `<button type="button" class="member-move-sort-btn bg-blue-100 hover:bg-blue-200 text-blue-800 text-[11px] px-2 py-0.5 rounded font-black shadow-sm transition active:scale-95" data-index="${index}" data-name="${esc(m.name)}">${index + 1} ⇄</button>`
                 : `${index + 1}`;
 
             const rateInfo = attendanceRates[m.id];
@@ -500,11 +501,37 @@ document.addEventListener('DOMContentLoaded', () => {
             const rateHtml = `<span class="${rateBadgeClass}" ${rateDetail}>${rateText}</span>`;
             
             const addrHtml = m.address 
-                ? `<span class="cursor-pointer hover:underline hover:text-blue-600 font-semibold flex items-center gap-1" onclick="event.stopPropagation(); triggerMapModal('${m.address.replace(/'/g, "\\'")}')" title="${m.address}"><i class="fa-solid fa-map-location-dot text-rose-500 text-[10px]"></i> ${m.address}</span>` 
+                ? `<span class="member-map-trigger cursor-pointer hover:underline hover:text-blue-600 font-semibold flex items-center gap-1" data-address="${esc(m.address)}" title="${esc(m.address)}"><i class="fa-solid fa-map-location-dot text-rose-500 text-[10px]"></i> ${esc(m.address)}</span>` 
                 : '-';
 
-            return `<tr class="hover:bg-blue-50 border-b transition text-[13px] ${isEditSortMode ? 'bg-yellow-50' : ''}" data-id="${m.id}"><td class="p-2 text-center font-bold border-r ${isEditSortMode ? 'bg-yellow-100 text-yellow-700' : 'text-gray-400'}">${indexCol}</td><td class="p-2 text-center border-r"><span class="px-2 py-0.5 rounded-full border font-bold text-[11px] ${getDC(m.district)}">${m.district || '-'}</span></td><td class="p-2 text-center font-bold text-gray-600 border-r">${getCI(m.category)}</td><td class="p-2 text-center font-black text-blue-800 border-r cursor-pointer hover:underline" onclick="openMemberHistoryModal(${m.id})">${m.name || ''}${m.member_status === 'evangelism' ? '<span class="ml-1 align-middle text-[9px] font-black text-orange-700 bg-orange-100 border border-orange-200 px-1 py-0.5 rounded">전도대상</span>' : ''}</td><td class="p-2 text-center border-r text-gray-700 font-bold">${rateHtml}</td><td class="p-2 text-center border-r text-gray-700">${m.birth_year || '-'}</td><td class="p-2 text-center border-r text-gray-700 font-bold">${calculateAge(m.birth_year)}</td><td class="p-2 text-center border-r text-gray-700">${m.salvation_date || '-'}</td><td class="p-2 text-center border-r text-yellow-800 font-bold">${m.position || '-'}</td><td class="p-2 text-center border-r text-green-800 font-bold">${(!m.church_service || m.church_service === '없음') ? '-' : m.church_service}</td><td class="p-2 border-r font-medium">${fHtml}</td><td class="p-2 text-center border-r text-gray-700 font-medium">${m.phone || '-'}</td><td class="p-2 border-r text-gray-700 truncate min-w-[150px]" title="${m.address || ''}">${addrHtml}</td><td class="p-2 text-gray-700 truncate min-w-[200px]" title="${m.testimony || ''}">${m.testimony || '-'}</td></tr>`;
+            return `<tr class="hover:bg-blue-50 border-b transition text-[13px] ${isEditSortMode ? 'bg-yellow-50' : ''}" data-id="${m.id}"><td class="p-2 text-center font-bold border-r ${isEditSortMode ? 'bg-yellow-100 text-yellow-700' : 'text-gray-400'}">${indexCol}</td><td class="p-2 text-center border-r"><span class="px-2 py-0.5 rounded-full border font-bold text-[11px] ${getDC(m.district)}">${esc(m.district || '-')}</span></td><td class="p-2 text-center font-bold text-gray-600 border-r">${getCI(m.category)}</td><td class="member-name-trigger p-2 text-center font-black text-blue-800 border-r cursor-pointer hover:underline" data-member-id="${m.id}">${esc(m.name || '')}${m.member_status === 'evangelism' ? '<span class="ml-1 align-middle text-[9px] font-black text-orange-700 bg-orange-100 border border-orange-200 px-1 py-0.5 rounded">전도대상</span>' : ''}</td><td class="p-2 text-center border-r text-gray-700 font-bold">${rateHtml}</td><td class="p-2 text-center border-r text-gray-700">${esc(m.birth_year || '-')}</td><td class="p-2 text-center border-r text-gray-700 font-bold">${calculateAge(m.birth_year)}</td><td class="p-2 text-center border-r text-gray-700">${esc(m.salvation_date || '-')}</td><td class="p-2 text-center border-r text-yellow-800 font-bold">${esc(m.position || '-')}</td><td class="p-2 text-center border-r text-green-800 font-bold">${(!m.church_service || m.church_service === '없음') ? '-' : esc(m.church_service)}</td><td class="p-2 border-r font-medium">${fHtml}</td><td class="p-2 text-center border-r text-gray-700 font-medium">${esc(m.phone || '-')}</td><td class="p-2 border-r text-gray-700 truncate min-w-[150px]" title="${esc(m.address || '')}">${addrHtml}</td><td class="p-2 text-gray-700 truncate min-w-[200px]" title="${esc(m.testimony || '')}">${esc(m.testimony || '-')}</td></tr>`;
         }).join('');
+    }
+
+    if (tableBody && !tableBody._delegatedBound) {
+        tableBody._delegatedBound = true;
+        tableBody.addEventListener('click', (e) => {
+            const sortBtn = e.target.closest('.member-move-sort-btn');
+            if (sortBtn) {
+                e.stopPropagation();
+                if (typeof moveMemberIndex === 'function') {
+                    moveMemberIndex(Number(sortBtn.dataset.index), sortBtn.dataset.name || '');
+                }
+                return;
+            }
+            const mapTrigger = e.target.closest('.member-map-trigger');
+            if (mapTrigger) {
+                e.stopPropagation();
+                if (typeof window.triggerMapModal === 'function') {
+                    window.triggerMapModal(mapTrigger.dataset.address || '');
+                }
+                return;
+            }
+            const nameCell = e.target.closest('.member-name-trigger');
+            if (nameCell && typeof openMemberHistoryModal === 'function') {
+                openMemberHistoryModal(Number(nameCell.dataset.memberId));
+            }
+        });
     }
 
     document.querySelectorAll('th[data-sort]').forEach(th => th.addEventListener('click', () => { const col = th.dataset.sort; if (currentSort.column === col) { currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc'; } else { currentSort.column = col; currentSort.direction = 'asc'; } renderTable(); }));

@@ -62,7 +62,12 @@ window.renderMemberProfileHeader = function(member, family, calculatedPosArray, 
     currentProfileMember = member;
     window.currentProfileMember = member;
     try { window.currentMemberData = member; } catch(e) {}
+    if (typeof window.syncFellowshipToggleBtn === 'function') {
+        window.syncFellowshipToggleBtn(member);
+    }
     calculatedPosArray = calculatedPosArray || [];
+
+    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
     const fEnt = sortFamilyRelations((member.family_relation || '').split(',').map(s => s.trim()).filter(s => s));
 
@@ -72,23 +77,23 @@ window.renderMemberProfileHeader = function(member, family, calculatedPosArray, 
         const name = match ? match[1].trim() : e.trim();
         const found = family ? family.find(f => f.name.trim() === name) : null;
         if (found) {
-            return `<button type="button" class="bg-blue-100 hover:bg-blue-200 text-blue-800 text-[11px] px-2.5 py-1.5 rounded-full font-bold border border-blue-200 shadow-sm transition active:scale-[0.97]" onclick="openMemberHistoryModal(${found.id})">${e} ➔</button>`;
+            return `<button type="button" class="profile-family-jump bg-blue-100 hover:bg-blue-200 text-blue-800 text-[11px] px-2.5 py-1.5 rounded-full font-bold border border-blue-200 shadow-sm transition active:scale-[0.97]" data-member-id="${found.id}">${esc(e)} ➔</button>`;
         }
-        return `<span class="bg-gray-100 text-gray-600 text-[11px] px-2.5 py-1.5 rounded-full font-medium border border-gray-200 shadow-sm">${e}</span>`;
+        return `<span class="bg-gray-100 text-gray-600 text-[11px] px-2.5 py-1.5 rounded-full font-medium border border-gray-200 shadow-sm">${esc(e)}</span>`;
     }).join(' ') || '<span class="text-slate-400 italic text-xs">없음</span>';
 
-    const initial = member.name ? member.name[0] : '';
+    const initial = member.name ? esc(member.name[0]) : '';
     const avatarColors = member.bs === 'B'
         ? 'from-blue-500 to-indigo-600 shadow-blue-100'
         : 'from-pink-500 to-rose-600 shadow-rose-100';
 
     const badges = [
-        member.church ? `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200"><i class="fa-solid fa-place-of-worship mr-1 text-[10px]"></i>${member.church}</span>` : '',
-        member.parish ? `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">${member.parish}</span>` : '',
-        member.district ? `<span class="px-2.5 py-1 rounded-xl text-xs font-bold ${getDC(member.district)} border">${member.district}</span>` : '',
-        member.category ? `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">${member.category}</span>` : '',
-        member.marital_status ? `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">${member.marital_status}</span>` : '',
-        ...calculatedPosArray.map(p => `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">${p}</span>`)
+        member.church ? `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200"><i class="fa-solid fa-place-of-worship mr-1 text-[10px]"></i>${esc(member.church)}</span>` : '',
+        member.parish ? `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">${esc(member.parish)}</span>` : '',
+        member.district ? `<span class="px-2.5 py-1 rounded-xl text-xs font-bold ${getDC(member.district)} border">${esc(member.district)}</span>` : '',
+        member.category ? `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">${esc(member.category)}</span>` : '',
+        member.marital_status ? `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">${esc(member.marital_status)}</span>` : '',
+        ...calculatedPosArray.map(p => `<span class="px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">${esc(p)}</span>`)
     ].filter(x => x).join(' ');
 
     return `
@@ -98,8 +103,8 @@ window.renderMemberProfileHeader = function(member, family, calculatedPosArray, 
         </div>
         <div class="flex-1 text-center md:text-left">
             <div class="flex flex-col md:flex-row items-center gap-2 mb-2">
-                <h3 class="text-2xl font-black text-slate-800">${member.name}</h3>
-                <span class="text-xs font-black text-slate-400 bg-slate-100/70 px-2 py-0.5 rounded-md">${member.bs === 'B' ? '형제' : '자매'} (${calculateAge(member.birth_year)}세, ${member.birth_year || '-'}년생)</span>
+                <h3 class="text-2xl font-black text-slate-800">${esc(member.name)}</h3>
+                <span class="text-xs font-black text-slate-400 bg-slate-100/70 px-2 py-0.5 rounded-md">${member.bs === 'B' ? '형제' : '자매'} (${calculateAge(member.birth_year)}세, ${esc(member.birth_year || '-')}년생)</span>
             </div>
             <div class="flex flex-wrap gap-1.5 justify-center md:justify-start">
                 ${badges}
@@ -110,14 +115,14 @@ window.renderMemberProfileHeader = function(member, family, calculatedPosArray, 
         <span class="text-slate-400 text-[10px] font-black uppercase tracking-wider">구원일</span>
         <span class="font-bold text-slate-700 text-sm flex items-center gap-1.5">
             <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-            ${member.salvation_date || '-'}
+            ${esc(member.salvation_date || '-')}
         </span>
     </div>
     <div class="col-span-2 md:col-span-2 bg-slate-50/50 p-4 rounded-xl border border-slate-100 flex flex-col gap-1">
         <span class="text-slate-400 text-[10px] font-black uppercase tracking-wider">연락처</span>
         <span class="font-bold text-slate-700 text-sm flex items-center gap-1.5">
             <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.94.725l.548 2.2a1 1 0 01-.321.988l-1.305.98a10.582 10.582 0 004.872 4.872l.98-1.305a1 1 0 01.988-.321l2.2.548a1 1 0 01.725.94V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path></svg>
-            ${member.phone || '-'}
+            ${esc(member.phone || '-')}
         </span>
     </div>
     <div class="col-span-2 md:col-span-4 bg-slate-50/50 p-4 rounded-xl border border-slate-100 flex flex-col gap-1">
@@ -135,13 +140,13 @@ window.renderMemberProfileHeader = function(member, family, calculatedPosArray, 
         <span class="font-bold text-slate-700 text-sm flex items-center gap-1.5">
             <svg class="w-4 h-4 text-rose-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
             ${member.address
-                ? `<span class="truncate cursor-pointer hover:underline hover:text-blue-600 font-semibold" onclick="triggerMapModal('${member.address.replace(/'/g, "\\'")}')" title="${member.address}">${member.address}</span>`
+                ? `<span class="profile-map-trigger truncate cursor-pointer hover:underline hover:text-blue-600 font-semibold" data-address="${esc(member.address)}" title="${esc(member.address)}">${esc(member.address)}</span>`
                 : '-'}
         </span>
     </div>
     <div class="col-span-2 md:col-span-4 bg-blue-50/40 p-3 rounded-xl border border-blue-100/50 flex flex-col gap-1">
         <span class="text-blue-700 text-[10px] font-black uppercase tracking-wider">교회 봉사 내역</span>
-        <span class="font-extrabold text-blue-900 text-sm">${finalCalculatedSvc}</span>
+        <span class="font-extrabold text-blue-900 text-sm">${esc(finalCalculatedSvc)}</span>
     </div>
     <div class="col-span-2 md:col-span-4 bg-yellow-50/30 p-3 rounded-xl border border-yellow-100/50 flex flex-col gap-1 relative group">
         <div class="flex items-center justify-between">
@@ -150,9 +155,9 @@ window.renderMemberProfileHeader = function(member, family, calculatedPosArray, 
                 <i class="fa-regular fa-pen-to-square"></i> 수정
             </button>
         </div>
-        <div id="testimonyViewMode" class="font-medium text-slate-700 text-xs whitespace-pre-wrap leading-relaxed mt-1">${member.testimony || '내용 없음'}</div>
+        <div id="testimonyViewMode" class="font-medium text-slate-700 text-xs whitespace-pre-wrap leading-relaxed mt-1">${esc(member.testimony || '내용 없음')}</div>
         <div id="testimonyEditMode" class="hidden flex flex-col gap-2 mt-1">
-            <textarea id="testimonyTextarea" class="w-full border border-slate-200 focus:ring-2 focus:ring-yellow-500/20 focus:border-yellow-500 rounded-xl px-3 py-2 h-24 outline-none text-xs leading-relaxed text-slate-700 transition duration-150 resize-y" placeholder="간증 및 기타 메모 내용을 입력하세요...">${member.testimony || ''}</textarea>
+            <textarea id="testimonyTextarea" class="w-full border border-slate-200 focus:ring-2 focus:ring-yellow-500/20 focus:border-yellow-500 rounded-xl px-3 py-2 h-24 outline-none text-xs leading-relaxed text-slate-700 transition duration-150 resize-y" placeholder="간증 및 기타 메모 내용을 입력하세요...">${esc(member.testimony || '')}</textarea>
             <div class="flex justify-end gap-1.5">
                 <button type="button" onclick="toggleTestimonyEdit(false)" class="px-2.5 py-1.5 text-[11px] font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 rounded-lg transition active:scale-[0.97]">
                     취소
@@ -268,6 +273,21 @@ document.addEventListener('DOMContentLoaded', function() {
                 navigator.clipboard.writeText(addressText)
                     .then(() => alert('주소가 복사되었습니다.'))
                     .catch(err => console.error('복사 실패:', err));
+            }
+        });
+    }
+
+    if (!window._profileDelegationBound) {
+        window._profileDelegationBound = true;
+        document.addEventListener('click', (e) => {
+            const mapTrigger = e.target.closest('.profile-map-trigger');
+            if (mapTrigger && typeof window.triggerMapModal === 'function') {
+                window.triggerMapModal(mapTrigger.dataset.address || '');
+                return;
+            }
+            const famJump = e.target.closest('.profile-family-jump');
+            if (famJump && typeof window.openMemberHistoryModal === 'function') {
+                window.openMemberHistoryModal(famJump.dataset.memberId);
             }
         });
     }
