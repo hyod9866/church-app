@@ -2161,10 +2161,14 @@ app.get('/api/churches/:id/photo', async (req, res) => {
 // 전체 교회 사진 일괄 가져오기 (관리자, 1회성) — 동시에 4곳씩
 app.post('/api/churches/photos/sync-all', async (req, res) => {
     try {
-        const { data: churches, error } = await supabase.from('churches').select('id, name, jbch_ch_id').not('jbch_ch_id', 'is', null);
+        const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+        const limit = Math.min(60, Math.max(1, parseInt(req.query.limit, 10) || 30));
+        const { data: churches, error } = await supabase.from('churches').select('id, name, jbch_ch_id')
+            .not('jbch_ch_id', 'is', null).order('id', { ascending: true });
         if (error) throw error;
-        const queue = [...(churches || [])];
-        const summary = { total: queue.length, found: 0, none: 0 };
+        const all = churches || [];
+        const queue = all.slice(offset, offset + limit);
+        const summary = { total: all.length, processed: queue.length, found: 0, none: 0, next: (offset + limit < all.length) ? offset + limit : null };
         const worker = async () => {
             while (queue.length > 0) {
                 const ch = queue.shift();

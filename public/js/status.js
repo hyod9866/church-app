@@ -536,6 +536,9 @@ document.addEventListener('DOMContentLoaded', () => {
             history.pushState({ type, id, name, parentId }, '', `?type=${type}&id=${id}`);
         }
         
+        const syncAllPhotosBtnEl = document.getElementById('syncAllPhotosBtn');
+        if (syncAllPhotosBtnEl) syncAllPhotosBtnEl.classList.toggle('hidden', type !== 'church' || isGuestUser);
+
         if (type === 'church') {
             nodeParentHierarchy.textContent = '';
             metricSubOrgCard.classList.remove('hidden');
@@ -1005,15 +1008,72 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    if (churchPhotoThumbWrap && churchPhotoLightbox && churchPhotoLightboxImg) {
-        churchPhotoThumbWrap.addEventListener('click', () => {
-            if (!churchPhotoThumb || churchPhotoThumb.classList.contains('hidden') || !churchPhotoThumb.src) {
+    // 교회 사진 크게 보기: 다른 레이어/컨테이너에 가려지지 않도록 body 최상단에 직접 오버레이를 만든다.
+    function openChurchPhotoViewer(url, title) {
+        if (!url) return;
+        const old = document.getElementById('churchPhotoViewerOverlay');
+        if (old) old.remove();
+        const overlay = document.createElement('div');
+        overlay.id = 'churchPhotoViewerOverlay';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;cursor:zoom-out;';
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = title || '교회 사진';
+        img.style.cssText = 'max-width:96vw;max-height:84vh;width:auto;height:auto;object-fit:contain;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);';
+        const cap = document.createElement('div');
+        cap.textContent = (title || '') + '  ·  화면을 누르면 닫힙니다';
+        cap.style.cssText = 'margin-top:12px;color:rgba(255,255,255,.9);font-weight:700;font-size:14px;';
+        const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+        const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+        overlay.addEventListener('click', close);
+        document.addEventListener('keydown', onKey);
+        overlay.appendChild(img);
+        overlay.appendChild(cap);
+        document.body.appendChild(overlay);
+    }
+
+    const syncAllPhotosBtn = document.getElementById('syncAllPhotosBtn');
+    if (syncAllPhotosBtn) {
+        syncAllPhotosBtn.addEventListener('click', async () => {
+            if (!confirm('안내 사이트와 연결된 모든 교회의 사진을 한 번에 가져옵니다. 1~2분 걸릴 수 있습니다. 진행할까요?')) return;
+            const origHtml = syncAllPhotosBtn.innerHTML;
+            syncAllPhotosBtn.disabled = true;
+            syncAllPhotosBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 가져오는 중...';
+            try {
+                let offset = 0, found = 0, none = 0, total = 0;
+                while (offset !== null) {
+                    syncAllPhotosBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> 가져오는 중... (${offset}/${total || '?'})`;
+                    const res = await fetch(`/api/churches/photos/sync-all?offset=${offset}&limit=30`, { method: 'POST' });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+                    total = data.total; found += data.found; none += data.none;
+                    offset = data.next;
+                }
+                const photosRes = await fetch('/api/churches/photos');
+                if (photosRes.ok) churchPhotosMap = await photosRes.json().catch(() => churchPhotosMap);
+                alert(`완료: 전체 ${total}곳 중 사진 ${found}곳을 가져왔고, ${none}곳은 사진이 없습니다.`);
+                if (selectedNode && selectedNode.type === 'church') {
+                    selectNode('church', selectedNode.id, selectedNode.name, null, false);
+                }
+            } catch (err) {
+                alert(`사진 일괄 가져오기 실패: ${err.message}`);
+            } finally {
+                syncAllPhotosBtn.disabled = false;
+                syncAllPhotosBtn.innerHTML = origHtml;
+            }
+        });
+    }
+
+    if (churchPhotoThumbWrap) {
+        churchPhotoThumbWrap.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const hasPhoto = churchPhotoThumb && !churchPhotoThumb.classList.contains('hidden') && churchPhotoThumb.getAttribute('src');
+            if (!hasPhoto) {
                 if (editNodeBtn) editNodeBtn.click();
                 return;
             }
-            churchPhotoLightboxImg.src = churchPhotoThumb.src;
-            if (churchPhotoLightboxCaption) churchPhotoLightboxCaption.textContent = nodeTitle ? nodeTitle.textContent : '';
-            churchPhotoLightbox.classList.remove('hidden');
+            openChurchPhotoViewer(churchPhotoThumb.src, nodeTitle ? nodeTitle.textContent : '');
         });
     }
 
