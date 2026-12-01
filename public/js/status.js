@@ -56,6 +56,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const nodeFormAddress = document.getElementById('nodeFormAddress');
     const churchPhotoThumbWrap = document.getElementById('churchPhotoThumbWrap');
     const churchPhotoThumb = document.getElementById('churchPhotoThumb');
+    const churchPhotoEmptyHint = document.getElementById('churchPhotoEmptyHint');
+    const churchPhotoZoomBadge = document.getElementById('churchPhotoZoomBadge');
     const nodeFormPhotoUrl = document.getElementById('nodeFormPhotoUrl');
     const nodeFormPhotoFile = document.getElementById('nodeFormPhotoFile');
     const nodeFormPhotoPreviewWrap = document.getElementById('nodeFormPhotoPreviewWrap');
@@ -552,15 +554,24 @@ document.addEventListener('DOMContentLoaded', () => {
                 nodeAddressContainer.classList.add('hidden');
             }
 
-            // 교회 사진 썸네일 렌더링
+            // 교회 사진 썸네일 렌더링 (등록 전에도 카메라 슬롯 표시 → 클릭 시 바로 등록)
             const photoUrl = churchPhotosMap[String(id)] || (curChurch && curChurch.photo_url) || '';
             if (churchPhotoThumbWrap && churchPhotoThumb) {
+                churchPhotoThumbWrap.classList.remove('hidden');
                 if (photoUrl) {
                     churchPhotoThumb.src = photoUrl;
-                    churchPhotoThumbWrap.classList.remove('hidden');
+                    churchPhotoThumb.classList.remove('hidden');
+                    if (churchPhotoEmptyHint) churchPhotoEmptyHint.classList.add('hidden');
+                    if (churchPhotoZoomBadge) churchPhotoZoomBadge.classList.remove('hidden');
+                    churchPhotoThumbWrap.classList.remove('border-dashed', 'border-white/25');
+                    churchPhotoThumbWrap.classList.add('border-white/20');
                 } else {
                     churchPhotoThumb.src = '';
-                    churchPhotoThumbWrap.classList.add('hidden');
+                    churchPhotoThumb.classList.add('hidden');
+                    if (churchPhotoEmptyHint) churchPhotoEmptyHint.classList.remove('hidden');
+                    if (churchPhotoZoomBadge) churchPhotoZoomBadge.classList.add('hidden');
+                    churchPhotoThumbWrap.classList.add('border-dashed', 'border-white/25');
+                    churchPhotoThumbWrap.classList.remove('border-white/20');
                 }
             }
             
@@ -985,7 +996,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (churchPhotoThumbWrap && churchPhotoLightbox && churchPhotoLightboxImg) {
         churchPhotoThumbWrap.addEventListener('click', () => {
-            if (!churchPhotoThumb || !churchPhotoThumb.src) return;
+            if (!churchPhotoThumb || churchPhotoThumb.classList.contains('hidden') || !churchPhotoThumb.src) {
+                if (editNodeBtn) editNodeBtn.click();
+                return;
+            }
             churchPhotoLightboxImg.src = churchPhotoThumb.src;
             if (churchPhotoLightboxCaption) churchPhotoLightboxCaption.textContent = nodeTitle ? nodeTitle.textContent : '';
             churchPhotoLightbox.classList.remove('hidden');
