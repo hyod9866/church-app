@@ -555,11 +555,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             // 교회 사진 썸네일 렌더링 (등록 전에도 카메라 슬롯 표시 → 클릭 시 바로 등록)
-            const photoUrl = churchPhotosMap[String(id)] || (curChurch && curChurch.photo_url) || '';
-            if (churchPhotoThumbWrap && churchPhotoThumb) {
+            const applyChurchPhoto = (url) => {
+                if (!churchPhotoThumbWrap || !churchPhotoThumb) return;
                 churchPhotoThumbWrap.classList.remove('hidden');
-                if (photoUrl) {
-                    churchPhotoThumb.src = photoUrl;
+                if (url) {
+                    churchPhotoThumb.src = url;
                     churchPhotoThumb.classList.remove('hidden');
                     if (churchPhotoEmptyHint) churchPhotoEmptyHint.classList.add('hidden');
                     if (churchPhotoZoomBadge) churchPhotoZoomBadge.classList.remove('hidden');
@@ -573,6 +573,17 @@ document.addEventListener('DOMContentLoaded', () => {
                     churchPhotoThumbWrap.classList.add('border-dashed', 'border-white/25');
                     churchPhotoThumbWrap.classList.remove('border-white/20');
                 }
+            };
+            const photoUrl = churchPhotosMap[String(id)] || (curChurch && curChurch.photo_url) || '';
+            applyChurchPhoto(photoUrl);
+            if (!photoUrl) {
+                // 교회 안내 공개 페이지에서 자동으로 가져오기 (있을 때만 표시)
+                fetch(`/api/churches/${id}/photo`).then(r => r.ok ? r.json() : null).then(d => {
+                    if (d && d.photo_url && selectedNode && selectedNode.type === 'church' && selectedNode.id === id) {
+                        churchPhotosMap[String(id)] = d.photo_url;
+                        applyChurchPhoto(d.photo_url);
+                    }
+                }).catch(() => {});
             }
             
             // 외부설교 탭 활성화 & 카운트 노출

@@ -2067,8 +2067,113 @@ async function saveChurchPhotosMap(mapObj) {
 
 app.get('/api/churches/photos', async (req, res) => {
     try {
-        const map = await loadChurchPhotosMap();
-        res.json(map || {});
+        const [manual, auto] = await Promise.all([loadChurchPhotosMap(), loadChurchAutoPhotosMap()]);
+        res.json({ ...(auto || {}), ...(manual || {}) });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ---- 교회 안내 공개 페이지(church.jbch.org/guide/about.php)에서 교회 사진 자동 연동 ----
+// 로그인 없이 열리는 공개 페이지·공개 이미지(file1.jbch.org)만 사용한다.
+// 직접 등록한 사진(church_photos_map)이 항상 우선하고, 자동 사진은 church_photos_auto에 따로 저장한다.
+const CHURCH_AUTO_PHOTOS_KEY = 'church_photos_auto';
+
+async function loadChurchAutoPhotosMap() {
+    if (inMemorySettings[CHURCH_AUTO_PHOTOS_KEY]) return inMemorySettings[CHURCH_AUTO_PHOTOS_KEY];
+    let result = {};
+    try {
+        const { data } = await supabase.from('settings').select('value').eq('key', CHURCH_AUTO_PHOTOS_KEY).maybeSingle();
+        if (data?.value && typeof data.value === 'object') result = data.value;
+        else {
+            const { data: rec } = await supabase.from('member_records').select('remark')
+                .eq('status', 'SETTING_' + CHURCH_AUTO_PHOTOS_KEY).order('id', { ascending: false }).limit(1).maybeSingle();
+            if (rec?.remark) { const p = JSON.parse(rec.remark); if (p && typeof p === 'object') result = p; }
+        }
+    } catch (e) {}
+    inMemorySettings[CHURCH_AUTO_PHOTOS_KEY] = result;
+    return result;
+}
+
+let churchAutoPhotoSaveChain = Promise.resolve();
+function setChurchAutoPhoto(churchId, url) {
+    churchAutoPhotoSaveChain = churchAutoPhotoSaveChain.then(async () => {
+        const map = { ...(await loadChurchAutoPhotosMap()) };
+        if (url) map[String(churchId)] = url; else delete map[String(churchId)];
+        inMemorySettings[CHURCH_AUTO_PHOTOS_KEY] = map;
+        const serialized = JSON.stringify(map);
+        const status = 'SETTING_' + CHURCH_AUTO_PHOTOS_KEY;
+        try {
+            const { data: existing } = await supabase.from('member_records').select('id')
+                .eq('status', status).order('id', { ascending: false }).limit(1).maybeSingle();
+            if (existing?.id) await supabase.from('member_records').update({ remark: serialized }).eq('id', existing.id);
+            else await supabase.from('member_records').insert({ member_id: 289, date: '2026-01-01', status, remark: serialized });
+        } catch (e) { console.warn('[CHURCH AUTO PHOTO] save failed:', e.message); }
+        try { await supabase.from('settings').upsert({ key: CHURCH_AUTO_PHOTOS_KEY, value: map, updated_at: new Date().toISOString() }); } catch (e) {}
+    }).catch(() => {});
+    return churchAutoPhotoSaveChain;
+}
+
+// about.php 공개 페이지에서 교회 사진 URL 추출 (없으면 '')
+async function fetchJbchChurchPhotoUrl(chId) {
+    const id = String(chId || '').trim();
+    if (!/^\d+$/.test(id)) return '';
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    try {
+        const r = await fetch(`https://church.jbch.org/guide/about.php?flag=1&chId=${id}`, {
+            signal: ctrl.signal,
+            headers: { 'User-Agent': 'Mozilla/5.0 (church-app photo sync)' }
+        });
+        if (!r.ok) return '';
+        const html = await r.text();
+        const re = new RegExp(`(?:https?:)?//file1\\.jbch\\.org/guide/${id}/[^"'\\s>)]+?\\.(?:jpg|jpeg|png|webp)`, 'gi');
+        const found = [...new Set((html.match(re) || []).map(u => u.startsWith('//') ? 'https:' + u : u))];
+        if (found.length === 0) return '';
+        found.sort((a, b) => (/\/\d+_\d+_/.test(b) ? 1 : 0) - (/\/\d+_\d+_/.test(a) ? 1 : 0));
+        return found[0];
+    } catch (e) {
+        return '';
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+// 교회 한 곳의 사진 조회: 직접 등록 > 자동 저장분 > 공개 페이지에서 새로 가져오기
+app.get('/api/churches/:id/photo', async (req, res) => {
+    try {
+        const churchId = parseInt(req.params.id, 10);
+        if (!churchId) return res.status(400).json({ error: '잘못된 교회 id' });
+        const manual = await loadChurchPhotosMap();
+        if (manual[String(churchId)]) return res.json({ photo_url: manual[String(churchId)], source: 'manual' });
+        const auto = await loadChurchAutoPhotosMap();
+        if (auto[String(churchId)] && req.query.refresh !== '1') return res.json({ photo_url: auto[String(churchId)], source: 'auto' });
+        const { data: church } = await supabase.from('churches').select('id, jbch_ch_id').eq('id', churchId).maybeSingle();
+        if (!church || !church.jbch_ch_id) return res.json({ photo_url: '', source: 'none' });
+        const url = await fetchJbchChurchPhotoUrl(church.jbch_ch_id);
+        if (url) await setChurchAutoPhoto(churchId, url);
+        res.json({ photo_url: url, source: url ? 'auto' : 'none' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// 전체 교회 사진 일괄 가져오기 (관리자, 1회성) — 동시에 4곳씩
+app.post('/api/churches/photos/sync-all', async (req, res) => {
+    try {
+        const { data: churches, error } = await supabase.from('churches').select('id, name, jbch_ch_id').not('jbch_ch_id', 'is', null);
+        if (error) throw error;
+        const queue = [...(churches || [])];
+        const summary = { total: queue.length, found: 0, none: 0 };
+        const worker = async () => {
+            while (queue.length > 0) {
+                const ch = queue.shift();
+                const url = await fetchJbchChurchPhotoUrl(ch.jbch_ch_id);
+                if (url) { await setChurchAutoPhoto(ch.id, url); summary.found++; } else summary.none++;
+            }
+        };
+        await Promise.all([worker(), worker(), worker(), worker()]);
+        res.json(summary);
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
