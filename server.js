@@ -466,7 +466,8 @@ function getKstTodayStr() {
 }
 
 const ORG_TRACKED_RECORD_STATUSES = [
-    'DISTRICT', 'CATEGORY', 'CHURCH_IN', 'CHURCH_MOVE', 'PARISH_MOVE', 'FELLOWSHIP'
+    'DISTRICT', 'CATEGORY', 'CHURCH_IN', 'CHURCH_MOVE', 'PARISH_MOVE', 'FELLOWSHIP',
+    'POSITION', 'POSITION_DISMISS', 'SERVICE', 'SERVICE_DISMISS'
 ];
 
 // 성도의 첫 조직/소속 변경 이력을 추가할 때, 변경 직전의 원래 소속을
@@ -487,7 +488,7 @@ async function ensureInitialProfileSnapshot(memberId, incomingStatus, preloadedM
         if (!member) {
             const { data } = await supabase
                 .from('members')
-                .select('church, parish, district, category, status')
+                .select('church, parish, district, category, status, position, church_service')
                 .eq('id', memberId)
                 .single();
             member = data;
@@ -499,7 +500,9 @@ async function ensureInitialProfileSnapshot(memberId, incomingStatus, preloadedM
             parish: member.parish || '교구정보없음',
             district: member.district || '구역정보없음',
             category: member.category || '봉사회',
-            status: member.status || 'active'
+            status: member.status || 'active',
+            position: member.position || '',
+            church_service: member.church_service || '없음'
         };
 
         await supabase
@@ -523,8 +526,21 @@ function resolveMemberProfileAsOf(member, records, asOfDate) {
         return String(val).split(',').map(s => s.trim()).filter(Boolean);
     };
 
+    const STATUS_REPLAY_ORDER = {
+        CHURCH_IN: 1, CHURCH_MOVE: 1,
+        PARISH_MOVE: 2,
+        DISTRICT: 3,
+        CATEGORY: 4,
+        POSITION: 5, POSITION_DISMISS: 6,
+        SERVICE: 7, SERVICE_DISMISS: 8,
+        FELLOWSHIP: 9
+    };
+
     const sortedRecords = [...(records || [])].sort((a, b) => {
         if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+        const pa = STATUS_REPLAY_ORDER[a.status] || 50;
+        const pb = STATUS_REPLAY_ORDER[b.status] || 50;
+        if (pa !== pb) return pa - pb;
         return (a.id || 0) - (b.id || 0);
     });
 
@@ -540,11 +556,6 @@ function resolveMemberProfileAsOf(member, records, asOfDate) {
     let currentCategory = (initData && initData.category) || member.category || '봉사회';
     let currentStatus = (initData && initData.status) || member.status || 'active';
 
-    const hasPositionRecords = sortedRecords.some(rec => rec.status === 'POSITION' || rec.status === 'POSITION_DISMISS');
-    const hasServiceRecords = sortedRecords.some(rec => rec.status === 'SERVICE' || rec.status === 'SERVICE_DISMISS');
-    let currentPosition = hasPositionRecords ? [] : parseListPreserving(member.position);
-    let currentService = hasServiceRecords ? [] : parseListPreserving(member.church_service);
-
     const cutoff = asOfDate || getKstTodayStr();
     const activeRecords = sortedRecords.filter(rec =>
         rec.status !== 'INITIAL_SNAPSHOT' &&
@@ -552,12 +563,37 @@ function resolveMemberProfileAsOf(member, records, asOfDate) {
         (!rec.date || rec.date <= cutoff)
     );
 
+    const activePosRecords = activeRecords.filter(rec => rec.status === 'POSITION' || rec.status === 'POSITION_DISMISS');
+    const activeSvcRecords = activeRecords.filter(rec => rec.status === 'SERVICE' || rec.status === 'SERVICE_DISMISS');
+
+    let currentPosition;
+    if (initData && initData.position !== undefined) {
+        currentPosition = parseListPreserving(initData.position);
+    } else if (activePosRecords.length === 0 || activePosRecords[0].status === 'POSITION_DISMISS') {
+        currentPosition = parseListPreserving(member.position);
+    } else {
+        currentPosition = [];
+    }
+
+    let currentService;
+    if (initData && initData.church_service !== undefined) {
+        currentService = parseListPreserving(initData.church_service);
+    } else if (activeSvcRecords.length === 0 || activeSvcRecords[0].status === 'SERVICE_DISMISS') {
+        currentService = parseListPreserving(member.church_service);
+    } else {
+        currentService = [];
+    }
+
     activeRecords.forEach(rec => {
         const remark = (rec.remark || '').trim();
         if (rec.status === 'DISTRICT') {
             currentDistrict = remark || '미배정';
         } else if (rec.status === 'CATEGORY') {
-            if (remark) currentCategory = remark;
+            if (remark) {
+                const arrowTarget = remark.split(/->|→/).pop().trim();
+                const catMatch = arrowTarget.match(/(봉사회|어머니회|청년회|은장회)/);
+                currentCategory = catMatch ? catMatch[1] : arrowTarget;
+            }
         } else if (rec.status === 'CHURCH_IN') {
             const parts = remark.split(' > ').map(s => s.trim());
             if (parts[0]) currentChurch = parts[0];
@@ -579,22 +615,28 @@ function resolveMemberProfileAsOf(member, records, asOfDate) {
                 currentStatus = 'active';
             }
         } else if (rec.status === 'PARISH_MOVE') {
-            const parts = remark.split(' > ').map(s => s.trim());
-            if (parts[0]) currentParish = parts[0];
-            // 교구가 바뀌면 이전 교구의 구역(예: 581구역)은 더 이상 유효하지 않으므로 초기화
-            currentDistrict = parts[1] || '미배정';
+            const parts = remark.split(' > ').map(s => s.trim()).filter(Boolean);
+            if (parts[0] && parts[0].endsWith('교회')) {
+                currentChurch = parts[0];
+                if (parts[1]) currentParish = parts[1];
+                currentDistrict = parts[2] || '미배정';
+            } else {
+                if (parts[0]) currentParish = parts[0];
+                // 교구가 바뀌면 이전 교구의 구역(예: 581구역)은 더 이상 유효하지 않으므로 초기화
+                currentDistrict = parts[1] || '미배정';
+            }
         } else if (rec.status === 'POSITION') {
             const newPos = remark.split(',').map(p => p.trim()).filter(p => p);
             currentPosition = Array.from(new Set([...currentPosition, ...newPos]));
         } else if (rec.status === 'POSITION_DISMISS') {
-            const cleanedRemark = remark.replace(/\[면직\]\s*|면직\s*/g, '');
+            const cleanedRemark = remark.replace(/\[면직\]\s*|^면직[:\s]*|\s*면직$/g, '');
             const removePos = cleanedRemark.split(',').map(p => p.trim()).filter(p => p);
             currentPosition = currentPosition.filter(p => !removePos.includes(p));
         } else if (rec.status === 'SERVICE') {
             const newSvc = remark.split(',').map(s => s.trim()).filter(s => s);
             currentService = Array.from(new Set([...currentService, ...newSvc]));
         } else if (rec.status === 'SERVICE_DISMISS') {
-            const cleanedRemark = remark.replace(/\[면직\]\s*|면직\s*/g, '');
+            const cleanedRemark = remark.replace(/\[면직\]\s*|^면직[:\s]*|\s*면직$/g, '');
             const removeSvc = cleanedRemark.split(',').map(s => s.trim()).filter(s => s);
             currentService = currentService.filter(s => !removeSvc.includes(s));
         } else if (rec.status === 'FELLOWSHIP') {
@@ -679,6 +721,49 @@ function syncAllMembersProfile(callback) {
             console.error('syncAllMembersProfile error:', err);
             callback && callback(err);
         });
+}
+
+// 오늘(KST) 발효되는 예약 이력(member_records.date === todayStr)이 있으면 하루 1회 자동 동기화
+async function ensureTodayRecordsSynced() {
+    const todayStr = getKstTodayStr();
+    if (inMemorySettings.lastAutoSyncKstDate === todayStr) return;
+    try {
+        const { data: settingRow } = await supabase
+            .from('settings')
+            .select('value')
+            .eq('key', 'last_auto_sync_kst_date')
+            .maybeSingle();
+        if (settingRow && settingRow.value === todayStr) {
+            inMemorySettings.lastAutoSyncKstDate = todayStr;
+            return;
+        }
+
+        const { data: todayRecs, error } = await supabase
+            .from('member_records')
+            .select('member_id')
+            .eq('date', todayStr)
+            .in('status', ORG_TRACKED_RECORD_STATUSES);
+        if (error) throw error;
+
+        const memberIds = Array.from(new Set((todayRecs || []).map(r => r.member_id).filter(Boolean)));
+        for (let i = 0; i < memberIds.length; i += 10) {
+            const batch = memberIds.slice(i, i + 10);
+            await Promise.all(batch.map(id => syncMemberProfileFromRecords(id).catch(e => {
+                console.warn(`[AUTO SYNC ${todayStr}] member ${id} failed:`, e.message);
+            })));
+        }
+
+        inMemorySettings.lastAutoSyncKstDate = todayStr;
+        try {
+            await supabase.from('settings').upsert({
+                key: 'last_auto_sync_kst_date',
+                value: todayStr,
+                updated_at: new Date().toISOString()
+            });
+        } catch (e) {}
+    } catch (e) {
+        console.warn('[ensureTodayRecordsSynced] error:', e.message);
+    }
 }
 
 // Login & Logout APIs
@@ -869,9 +954,8 @@ app.put('/api/users/login-settings', async (req, res) => {
 
 app.get('/api/members/search', async (req, res) => {
   try {
-    // [성능 개선 및 Cloudflare 522 타임아웃 방지]
-    // 성도 등록/수정/삭제 시 개별 프로필 동기화가 이미 수행되므로, 검색 API를 호출할 때마다 전체 성도를 동기화하는 무거운 로직은 제외합니다.
-    // await syncAllMembersProfilePromise();
+    // 오늘 날짜(KST)로 예약된 이력이 있으면 하루 1회 해당 성도들만 자동 동기화
+    await ensureTodayRecordsSynced();
 
     const { q, gender, category, district, status: st, parish, church, marital_status, member_status: ms } = req.query;
 
