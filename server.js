@@ -1999,6 +1999,96 @@ app.get('/api/churches/all', async (req, res) => {
   }
 });
 
+const CHURCH_PHOTOS_KEY = 'church_photos_map';
+
+async function loadChurchPhotosMap() {
+    if (inMemorySettings[CHURCH_PHOTOS_KEY] && typeof inMemorySettings[CHURCH_PHOTOS_KEY] === 'object') {
+        return inMemorySettings[CHURCH_PHOTOS_KEY];
+    }
+    try {
+        const { data, error } = await supabase
+            .from('settings')
+            .select('value')
+            .eq('key', CHURCH_PHOTOS_KEY)
+            .maybeSingle();
+        if (!error && data?.value && typeof data.value === 'object') {
+            inMemorySettings[CHURCH_PHOTOS_KEY] = data.value;
+            return data.value;
+        }
+    } catch (e) {}
+    try {
+        const { data: recData } = await supabase
+            .from('member_records')
+            .select('remark')
+            .eq('status', 'SETTING_' + CHURCH_PHOTOS_KEY)
+            .order('id', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+        if (recData?.remark) {
+            const parsed = JSON.parse(recData.remark);
+            if (parsed && typeof parsed === 'object') {
+                inMemorySettings[CHURCH_PHOTOS_KEY] = parsed;
+                return parsed;
+            }
+        }
+    } catch (e) {}
+    return {};
+}
+
+async function saveChurchPhotosMap(mapObj) {
+    inMemorySettings[CHURCH_PHOTOS_KEY] = mapObj;
+    const serialized = JSON.stringify(mapObj);
+    const settingStatus = 'SETTING_' + CHURCH_PHOTOS_KEY;
+    try {
+        const { data: existing } = await supabase
+            .from('member_records')
+            .select('id')
+            .eq('status', settingStatus)
+            .order('id', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+        if (existing?.id) {
+            await supabase.from('member_records').update({ remark: serialized }).eq('id', existing.id);
+        } else {
+            await supabase.from('member_records').insert({
+                member_id: 289,
+                date: '2026-01-01',
+                status: settingStatus,
+                remark: serialized
+            });
+        }
+    } catch (e) {
+        console.warn('[CHURCH PHOTOS] member_records save failed:', e.message);
+    }
+    try {
+        await supabase.from('settings').upsert({ key: CHURCH_PHOTOS_KEY, value: mapObj, updated_at: new Date().toISOString() });
+    } catch (e) {}
+}
+
+app.get('/api/churches/photos', async (req, res) => {
+    try {
+        const map = await loadChurchPhotosMap();
+        res.json(map || {});
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.put('/api/churches/:id/photo', express.json({ limit: '2mb' }), async (req, res) => {
+    const churchId = String(req.params.id || '').trim();
+    const photoUrl = typeof req.body?.photo_url === 'string' ? req.body.photo_url.trim() : '';
+    if (!churchId) return res.status(400).json({ error: 'church id is required' });
+    try {
+        const map = { ...(await loadChurchPhotosMap()) };
+        if (photoUrl) map[churchId] = photoUrl;
+        else delete map[churchId];
+        await saveChurchPhotosMap(map);
+        res.json({ success: true, church_id: churchId, photo_url: photoUrl });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 // ============================================================
 // [2026-09-27] 교회현황 "전도인 현황" — 교회별 담임목사·부목사·전도사 자동 연동
 // 출처: 로그인 없이 볼 수 있는 공개 페이지 church.jbch.org/guide/organization.php?chId=<교회번호>

@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let parishes = [];
     let districts = [];
     let allSermons = []; // meetings with type '외부설교'
+    let churchPhotosMap = {};
     let selectedNode = null; // { type: 'church'|'parish'|'district', id: Number, name: String, parentId: Number }
 
     // --- DOM Elements ---
@@ -53,6 +54,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const nodeAddress = document.getElementById('nodeAddress');
     const churchAddressSection = document.getElementById('churchAddressSection');
     const nodeFormAddress = document.getElementById('nodeFormAddress');
+    const churchPhotoThumbWrap = document.getElementById('churchPhotoThumbWrap');
+    const churchPhotoThumb = document.getElementById('churchPhotoThumb');
+    const nodeFormPhotoUrl = document.getElementById('nodeFormPhotoUrl');
+    const nodeFormPhotoFile = document.getElementById('nodeFormPhotoFile');
+    const nodeFormPhotoPreviewWrap = document.getElementById('nodeFormPhotoPreviewWrap');
+    const nodeFormPhotoPreview = document.getElementById('nodeFormPhotoPreview');
+    const clearChurchPhotoBtn = document.getElementById('clearChurchPhotoBtn');
+    const churchPhotoLightbox = document.getElementById('churchPhotoLightbox');
+    const churchPhotoLightboxImg = document.getElementById('churchPhotoLightboxImg');
+    const churchPhotoLightboxCaption = document.getElementById('churchPhotoLightboxCaption');
+    const closeChurchPhotoLightbox = document.getElementById('closeChurchPhotoLightbox');
     
     // Map links modal elements
     const mapModal = document.getElementById('mapModal');
@@ -128,12 +140,16 @@ document.addEventListener('DOMContentLoaded', () => {
     async function initData() {
         try {
             // 강효근 프로필과 기본 데이터를 병렬로 모두 가져옴
-            const [profileRes, parishesRes, districtsRes, meetingsData] = await Promise.all([
+            const [profileRes, parishesRes, districtsRes, meetingsData, photosRes] = await Promise.all([
                 fetch('/api/users/default-profile'),
                 fetch('/api/parishes?church_id=all'),
                 fetch('/api/districts?parish_id=all'),
-                fetchMeetings()
+                fetchMeetings(),
+                fetch('/api/churches/photos').catch(() => null)
             ]);
+            if (photosRes && photosRes.ok) {
+                churchPhotosMap = await photosRes.json().catch(() => ({}));
+            }
 
             churches = await fetchChurches();
             parishes = await parishesRes.json();
@@ -535,6 +551,18 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
                 nodeAddressContainer.classList.add('hidden');
             }
+
+            // 교회 사진 썸네일 렌더링
+            const photoUrl = churchPhotosMap[String(id)] || (curChurch && curChurch.photo_url) || '';
+            if (churchPhotoThumbWrap && churchPhotoThumb) {
+                if (photoUrl) {
+                    churchPhotoThumb.src = photoUrl;
+                    churchPhotoThumbWrap.classList.remove('hidden');
+                } else {
+                    churchPhotoThumb.src = '';
+                    churchPhotoThumbWrap.classList.add('hidden');
+                }
+            }
             
             // 외부설교 탭 활성화 & 카운트 노출
             const churchSermons = allSermons.filter(s => s.church && s.church.trim() === name.trim());
@@ -548,6 +576,7 @@ document.addEventListener('DOMContentLoaded', () => {
             loadChurchStaff(id);
         } else if (type === 'parish') {
             nodeAddressContainer.classList.add('hidden');
+            if (churchPhotoThumbWrap) churchPhotoThumbWrap.classList.add('hidden');
             hideChurchStaff();
             const ch = churches.find(c => c.id === parentId);
             nodeParentHierarchy.textContent = `${ch ? ch.name : ''} >`;
@@ -562,6 +591,7 @@ document.addEventListener('DOMContentLoaded', () => {
             switchTab('org');
         } else {
             nodeAddressContainer.classList.add('hidden');
+            if (churchPhotoThumbWrap) churchPhotoThumbWrap.classList.add('hidden');
             hideChurchStaff();
             const p = parishes.find(pa => pa.id === parentId);
             const ch = p ? churches.find(c => c.id === p.church_id) : null;
@@ -840,6 +870,22 @@ document.addEventListener('DOMContentLoaded', () => {
         parishLeaderSection.classList.add('hidden');
         churchAddressSection.classList.add('hidden');
         nodeFormAddress.value = '';
+        if (nodeFormPhotoUrl) nodeFormPhotoUrl.value = '';
+        if (nodeFormPhotoFile) nodeFormPhotoFile.value = '';
+        if (nodeFormPhotoPreviewWrap) nodeFormPhotoPreviewWrap.classList.add('hidden');
+        if (nodeFormPhotoPreview) nodeFormPhotoPreview.src = '';
+
+        function updateModalPhotoPreview(urlVal) {
+            const clean = String(urlVal || '').trim();
+            if (!nodeFormPhotoPreviewWrap || !nodeFormPhotoPreview) return;
+            if (clean) {
+                nodeFormPhotoPreview.src = clean;
+                nodeFormPhotoPreviewWrap.classList.remove('hidden');
+            } else {
+                nodeFormPhotoPreview.src = '';
+                nodeFormPhotoPreviewWrap.classList.add('hidden');
+            }
+        }
 
         if (action === 'create') {
             if (type === 'church') {
@@ -864,6 +910,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 churchAddressSection.classList.remove('hidden');
                 const cur = churches.find(c => c.id === targetId);
                 nodeFormAddress.value = cur ? (cur.address || '') : '';
+                const existingPhoto = churchPhotosMap[String(targetId)] || (cur && cur.photo_url) || '';
+                if (nodeFormPhotoUrl) nodeFormPhotoUrl.value = existingPhoto;
+                updateModalPhotoPreview(existingPhoto);
             } else if (type === 'parish') {
                 parishLeaderSection.classList.remove('hidden');
             }
@@ -878,6 +927,77 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.querySelectorAll('.close-modal').forEach(b => b.addEventListener('click', closeModal));
+
+    // 교회 사진 URL 입력 / 파일 리사이즈 업로드 / 삭제 / 크게 보기 라이트박스
+    function setModalPhotoPreview(urlVal) {
+        const clean = String(urlVal || '').trim();
+        if (!nodeFormPhotoPreviewWrap || !nodeFormPhotoPreview) return;
+        if (clean) {
+            nodeFormPhotoPreview.src = clean;
+            nodeFormPhotoPreviewWrap.classList.remove('hidden');
+        } else {
+            nodeFormPhotoPreview.src = '';
+            nodeFormPhotoPreviewWrap.classList.add('hidden');
+        }
+    }
+
+    if (nodeFormPhotoUrl) {
+        nodeFormPhotoUrl.addEventListener('input', () => setModalPhotoPreview(nodeFormPhotoUrl.value));
+    }
+
+    if (nodeFormPhotoFile) {
+        nodeFormPhotoFile.addEventListener('change', () => {
+            const file = nodeFormPhotoFile.files && nodeFormPhotoFile.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxDim = 900;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+                    if (nodeFormPhotoUrl) nodeFormPhotoUrl.value = dataUrl;
+                    setModalPhotoPreview(dataUrl);
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    if (clearChurchPhotoBtn) {
+        clearChurchPhotoBtn.addEventListener('click', () => {
+            if (nodeFormPhotoUrl) nodeFormPhotoUrl.value = '';
+            if (nodeFormPhotoFile) nodeFormPhotoFile.value = '';
+            setModalPhotoPreview('');
+        });
+    }
+
+    if (churchPhotoThumbWrap && churchPhotoLightbox && churchPhotoLightboxImg) {
+        churchPhotoThumbWrap.addEventListener('click', () => {
+            if (!churchPhotoThumb || !churchPhotoThumb.src) return;
+            churchPhotoLightboxImg.src = churchPhotoThumb.src;
+            if (churchPhotoLightboxCaption) churchPhotoLightboxCaption.textContent = nodeTitle ? nodeTitle.textContent : '';
+            churchPhotoLightbox.classList.remove('hidden');
+        });
+    }
+
+    if (closeChurchPhotoLightbox && churchPhotoLightbox) {
+        closeChurchPhotoLightbox.addEventListener('click', () => churchPhotoLightbox.classList.add('hidden'));
+        churchPhotoLightbox.addEventListener('click', (e) => {
+            if (e.target === churchPhotoLightbox) churchPhotoLightbox.classList.add('hidden');
+        });
+    }
 
     // Button Click Binds
     addChurchBtn.addEventListener('click', () => openModal('create', 'church'));
@@ -990,6 +1110,21 @@ document.addEventListener('DOMContentLoaded', () => {
             const reply = await res.json();
 
             if (res.ok) {
+                if (type === 'church' && nodeFormPhotoUrl) {
+                    const savedChurchId = action === 'create' ? reply.id : targetId;
+                    const photoVal = nodeFormPhotoUrl.value.trim();
+                    if (savedChurchId) {
+                        const pRes = await fetch(`/api/churches/${savedChurchId}/photo`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ photo_url: photoVal })
+                        }).catch(() => null);
+                        if (pRes && pRes.ok) {
+                            if (photoVal) churchPhotosMap[String(savedChurchId)] = photoVal;
+                            else delete churchPhotosMap[String(savedChurchId)];
+                        }
+                    }
+                }
                 closeModal();
                 await initData();
                 if (action === 'edit') {
