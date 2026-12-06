@@ -1254,9 +1254,39 @@ function isMandatoryMeeting(member, meeting, leaderProfile, memberRecords) {
   return false;
 }
 
+function getMinistryYearFromDateStr(dateStr) {
+  const [y, m] = String(dateStr || '').split('-').map(Number);
+  if (!y || !m) return new Date().getFullYear();
+  return m === 12 ? y + 1 : y;
+}
+
 app.get('/api/members/attendance-rates', async (req, res) => {
   try {
     const today = new Date(new Date().getTime() + (9 * 60 * 60 * 1000)).toISOString().split('T')[0];
+    const rawYear = (req.query.year || '').toString().trim();
+    let startDate = null;
+    let effectiveEnd = today;
+
+    if (rawYear !== 'all') {
+      const parsedYear = parseInt(rawYear, 10);
+      const targetYear = Number.isFinite(parsedYear) ? parsedYear : getMinistryYearFromDateStr(today);
+      startDate = `${targetYear - 1}-12-01`;
+      const endDate = `${targetYear}-11-30`;
+      if (endDate < effectiveEnd) effectiveEnd = endDate;
+    }
+
+    const buildMeetingsQuery = (selectCols) => {
+      let q = supabase
+        .from('meetings')
+        .select(selectCols)
+        .neq('type', '심방')
+        .neq('type', '설교')
+        .neq('type', '외부설교')
+        .neq('type', '상담')
+        .lte('date', effectiveEnd);
+      if (startDate) q = q.gte('date', startDate);
+      return q;
+    };
 
     // [2026-08-27] '상담'(counseling) 타입 meeting은 POST /api/counseling이 등록 편의상
     // attendance row(is_present:1)를 함께 만들어 두는데, 이게 여기서 걸러지지 않으면
@@ -1264,25 +1294,11 @@ app.get('/api/members/attendance-rates', async (req, res) => {
     // 클라이언트 쪽 member-profile.js의 renderAttendanceTab은 이미 '상담'을 제외하고 있으므로,
     // 여기서도 동일하게 제외해서 성도현황 표 ↔ 성도 상세정보 출석 히스토리 수치를 일치시킨다.
     // (상담과 출석은 다른 개념 — 상담 기록은 counseling_history 쪽에서 별도로 집계된다.)
-    let { data: meetings, error: meetErr } = await supabase
-      .from('meetings')
-      .select('id, type, date, leader_church_snapshot, leader_parish_snapshot')
-      .neq('type', '심방')
-      .neq('type', '설교')
-      .neq('type', '외부설교')
-      .neq('type', '상담')
-      .lte('date', today);
+    let { data: meetings, error: meetErr } = await buildMeetingsQuery('id, type, date, leader_church_snapshot, leader_parish_snapshot');
 
     // leader_*_snapshot 컬럼이 아직 없는 DB(마이그레이션 전)에서도 동작하도록 재시도
     if (meetErr && /leader_church_snapshot|leader_parish_snapshot/i.test(meetErr.message || '')) {
-      const retry = await supabase
-        .from('meetings')
-        .select('id, type, date')
-        .neq('type', '심방')
-        .neq('type', '설교')
-        .neq('type', '외부설교')
-        .neq('type', '상담')
-        .lte('date', today);
+      const retry = await buildMeetingsQuery('id, type, date');
       meetings = retry.data;
       meetErr = retry.error;
     }

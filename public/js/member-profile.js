@@ -332,10 +332,18 @@ window.renderAttendanceTab = async function(id, member, history, leaderProfile) 
     } catch (e) { console.error(e); }
 
     const todayStr = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const [curY, curM] = todayStr.split('-').map(Number);
+    const currentMinistryYear = curM === 12 ? curY + 1 : curY;
+    const getMinistryYear = (dateStr) => {
+        const [y, m] = String(dateStr || '').split('-').map(Number);
+        if (!y || !m) return currentMinistryYear;
+        return m === 12 ? y + 1 : y;
+    };
+
     const rawFilteredHistory = history.filter(h => h.type !== '심방' && h.type !== '상담' && h.type !== '설교' && h.type !== '외부설교' && h.date <= todayStr);
 
     // 의무 대상 모임이거나, 실제로 참석(is_present)했던 기록만 카운트
-    const filteredHistory = rawFilteredHistory.filter(h => window.isMandatoryMeeting(member, h, leaderProfile, memberRecords) || h.is_present);
+    const allFilteredHistory = rawFilteredHistory.filter(h => window.isMandatoryMeeting(member, h, leaderProfile, memberRecords) || h.is_present);
 
     const getMeetingCategory = (type) => {
         if (type.includes('구역모임')) return 'district';
@@ -343,55 +351,94 @@ window.renderAttendanceTab = async function(id, member, history, leaderProfile) 
         return 'other';
     };
 
-    const stats = {
-        all: { count: 0, present: 0 },
-        district: { count: 0, present: 0 },
-        group: { count: 0, present: 0 },
-        other: { count: 0, present: 0 }
+    const yearSet = new Set([currentMinistryYear]);
+    allFilteredHistory.forEach(h => {
+        if (h.date) yearSet.add(getMinistryYear(h.date));
+    });
+    const sortedYears = Array.from(yearSet).sort((a, b) => b - a);
+
+    let selectedPeriod = String(currentMinistryYear);
+    let currentFilterType = 'all';
+
+    const getPeriodHistory = (period) => {
+        if (period === 'all') return allFilteredHistory;
+        const targetY = Number(period);
+        const startStr = `${targetY - 1}-12-01`;
+        const endStr = `${targetY}-11-30`;
+        return allFilteredHistory.filter(h => h.date >= startStr && h.date <= endStr);
     };
 
-    filteredHistory.forEach(h => {
-        const cat = getMeetingCategory(h.type);
-        stats.all.count++;
-        if (h.is_present) stats.all.present++;
-        stats[cat].count++;
-        if (h.is_present) stats[cat].present++;
-    });
+    const computeStats = (list) => {
+        const s = {
+            all: { count: 0, present: 0 },
+            district: { count: 0, present: 0 },
+            group: { count: 0, present: 0 },
+            other: { count: 0, present: 0 }
+        };
+        list.forEach(h => {
+            const cat = getMeetingCategory(h.type);
+            s.all.count++;
+            if (h.is_present) s.all.present++;
+            s[cat].count++;
+            if (h.is_present) s[cat].present++;
+        });
+        return s;
+    };
 
     const getRate = (s) => s.count > 0 ? Math.round((s.present / s.count) * 100) : 0;
 
+    let filteredHistory = getPeriodHistory(selectedPeriod);
+    let stats = computeStats(filteredHistory);
+
+    const periodOptionsHtml = [
+        ...sortedYears.map(y => {
+            const prevShort = String(y - 1).slice(-2);
+            const curShort = String(y).slice(-2);
+            const curSuffix = y === currentMinistryYear ? ' · 현재' : '';
+            return `<option value="${y}">${y}년 (${prevShort}.12~${curShort}.11)${curSuffix}</option>`;
+        }),
+        `<option value="all">총 기준 (전체)</option>`
+    ].join('');
+
     attendanceTabContainer.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span class="text-xs font-bold text-slate-500">집계 기준 (매년 12월 1일 초기화)</span>
+            <select id="attPeriodFilter" class="border border-blue-200 rounded-xl px-3 py-1.5 text-xs md:text-sm font-bold text-blue-700 bg-blue-50/60 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none cursor-pointer shadow-sm">
+                ${periodOptionsHtml}
+            </select>
+        </div>
+
         <div class="mb-5 grid grid-cols-4 gap-3">
             <button type="button" class="att-filter-card p-3.5 rounded-2xl border bg-white flex flex-col items-center gap-1 active:scale-95 transition-all duration-150 shadow-sm border-blue-500 bg-blue-50/20 ring-2 ring-blue-100/50" data-filter="all">
                 <span class="text-xl md:text-2xl mb-0.5">📊</span>
                 <span class="text-[10px] md:text-xs font-bold text-slate-400 tracking-wider">전체 모임</span>
                 <div class="flex items-baseline gap-1 mt-0.5">
-                    <span class="text-base md:text-lg font-black text-slate-800">${getRate(stats.all)}%</span>
-                    <span class="text-xs md:text-sm font-extrabold text-blue-600">(${stats.all.present}/${stats.all.count}회)</span>
+                    <span class="att-card-rate text-base md:text-lg font-black text-slate-800">${getRate(stats.all)}%</span>
+                    <span class="att-card-count text-xs md:text-sm font-extrabold text-blue-600">(${stats.all.present}/${stats.all.count}회)</span>
                 </div>
             </button>
             <button type="button" class="att-filter-card p-3.5 rounded-2xl border bg-white flex flex-col items-center gap-1 active:scale-95 transition-all duration-150 shadow-sm border-slate-200 hover:border-slate-300 hover:bg-slate-50/30" data-filter="district">
                 <span class="text-xl md:text-2xl mb-0.5">🏠</span>
                 <span class="text-[10px] md:text-xs font-bold text-slate-400 tracking-wider">구역모임</span>
                 <div class="flex items-baseline gap-1 mt-0.5">
-                    <span class="text-base md:text-lg font-black text-slate-800">${getRate(stats.district)}%</span>
-                    <span class="text-xs md:text-sm font-bold text-slate-500">(${stats.district.present}/${stats.district.count}회)</span>
+                    <span class="att-card-rate text-base md:text-lg font-black text-slate-800">${getRate(stats.district)}%</span>
+                    <span class="att-card-count text-xs md:text-sm font-bold text-slate-500">(${stats.district.present}/${stats.district.count}회)</span>
                 </div>
             </button>
             <button type="button" class="att-filter-card p-3.5 rounded-2xl border bg-white flex flex-col items-center gap-1 active:scale-95 transition-all duration-150 shadow-sm border-slate-200 hover:border-slate-300 hover:bg-slate-50/30" data-filter="group">
                 <span class="text-xl md:text-2xl mb-0.5">👥</span>
                 <span class="text-[10px] md:text-xs font-bold text-slate-400 tracking-wider">조모임</span>
                 <div class="flex items-baseline gap-1 mt-0.5">
-                    <span class="text-base md:text-lg font-black text-slate-800">${getRate(stats.group)}%</span>
-                    <span class="text-xs md:text-sm font-bold text-slate-500">(${stats.group.present}/${stats.group.count}회)</span>
+                    <span class="att-card-rate text-base md:text-lg font-black text-slate-800">${getRate(stats.group)}%</span>
+                    <span class="att-card-count text-xs md:text-sm font-bold text-slate-500">(${stats.group.present}/${stats.group.count}회)</span>
                 </div>
             </button>
             <button type="button" class="att-filter-card p-3.5 rounded-2xl border bg-white flex flex-col items-center gap-1 active:scale-95 transition-all duration-150 shadow-sm border-slate-200 hover:border-slate-300 hover:bg-slate-50/30" data-filter="other">
                 <span class="text-xl md:text-2xl mb-0.5">⛪</span>
                 <span class="text-[10px] md:text-xs font-bold text-slate-400 tracking-wider">교구/기타</span>
                 <div class="flex items-baseline gap-1 mt-0.5">
-                    <span class="text-base md:text-lg font-black text-slate-800">${getRate(stats.other)}%</span>
-                    <span class="text-xs md:text-sm font-bold text-slate-500">(${stats.other.present}/${stats.other.count}회)</span>
+                    <span class="att-card-rate text-base md:text-lg font-black text-slate-800">${getRate(stats.other)}%</span>
+                    <span class="att-card-count text-xs md:text-sm font-bold text-slate-500">(${stats.other.present}/${stats.other.count}회)</span>
                 </div>
             </button>
         </div>
@@ -547,6 +594,29 @@ window.renderAttendanceTab = async function(id, member, history, leaderProfile) 
         });
     };
 
+    const updateSummaryCards = () => {
+        ['all', 'district', 'group', 'other'].forEach(key => {
+            const card = attendanceTabContainer.querySelector(`.att-filter-card[data-filter="${key}"]`);
+            if (!card) return;
+            const rateEl = card.querySelector('.att-card-rate');
+            const countEl = card.querySelector('.att-card-count');
+            if (rateEl) rateEl.textContent = `${getRate(stats[key])}%`;
+            if (countEl) countEl.textContent = `(${stats[key].present}/${stats[key].count}회)`;
+        });
+    };
+
+    const periodSelect = document.getElementById('attPeriodFilter');
+    if (periodSelect) {
+        periodSelect.value = selectedPeriod;
+        periodSelect.addEventListener('change', () => {
+            selectedPeriod = periodSelect.value;
+            filteredHistory = getPeriodHistory(selectedPeriod);
+            stats = computeStats(filteredHistory);
+            updateSummaryCards();
+            renderAttendanceRows(currentFilterType);
+        });
+    }
+
     renderAttendanceRows('all');
 
     const cards = attendanceTabContainer.querySelectorAll('.att-filter-card');
@@ -555,7 +625,7 @@ window.renderAttendanceTab = async function(id, member, history, leaderProfile) 
             cards.forEach(c => {
                 c.classList.remove('border-blue-500', 'bg-blue-50/20', 'ring-2', 'ring-blue-100/50');
                 c.classList.add('border-slate-200', 'hover:border-slate-300', 'hover:bg-slate-50/30');
-                const countSpan = c.querySelector('span:nth-child(4)');
+                const countSpan = c.querySelector('.att-card-count');
                 if (countSpan) {
                     countSpan.classList.remove('text-blue-600');
                     countSpan.classList.add('text-slate-500');
@@ -563,13 +633,13 @@ window.renderAttendanceTab = async function(id, member, history, leaderProfile) 
             });
             card.classList.add('border-blue-500', 'bg-blue-50/20', 'ring-2', 'ring-blue-100/50');
             card.classList.remove('border-slate-200', 'hover:border-slate-300', 'hover:bg-slate-50/30');
-            const countSpan = card.querySelector('span:nth-child(4)');
+            const countSpan = card.querySelector('.att-card-count');
             if (countSpan) {
                 countSpan.classList.remove('text-slate-500');
                 countSpan.classList.add('text-blue-600');
             }
-            const filter = card.dataset.filter;
-            renderAttendanceRows(filter);
+            currentFilterType = card.dataset.filter;
+            renderAttendanceRows(currentFilterType);
         });
     });
 };

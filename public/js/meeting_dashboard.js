@@ -512,27 +512,83 @@ async function updateAttendanceKpi() {
     }
 }
 
-async function fetchAttendanceCharts() {
+function normalizeDistrictChartKey(rawName, includeSuffix = false) {
+    const trimmed = String(rawName || '').replace(/구역/g, '').trim();
+    const map = {
+        '581': '581/741',
+        '741': '581/741',
+        '582': '582/742',
+        '742': '582/742',
+        '583': '583/743',
+        '743': '583/743'
+    };
+    if (map[trimmed]) {
+        return includeSuffix ? `${map[trimmed]}구역` : map[trimmed];
+    }
+    const clean = String(rawName || '').trim();
+    return clean || '미지정';
+}
+
+function getMinistryYearFromDateStr(dateStr) {
+    const [y, m] = String(dateStr || '').split('-').map(Number);
+    if (!y || !m) return new Date().getFullYear();
+    return m === 12 ? y + 1 : y;
+}
+
+async function fetchAttendanceCharts(selectedYear = null) {
     try {
-        const res = await fetch('/api/meetings');
-        const data = await res.json();
-        // /api/meetings returns an array of meetings
-        const meetings = Array.isArray(data) ? data : (data.meetings || []);
+        let meetings = window._cachedDashboardMeetings;
+        if (!meetings || selectedYear === null) {
+            const res = await fetch('/api/meetings');
+            const data = await res.json();
+            meetings = Array.isArray(data) ? data : (data.meetings || []);
+            window._cachedDashboardMeetings = meetings;
+        }
         
         let visitations = 0;
         let counselings = 0;
-        const currentMonth = new Date().getMonth();
-        const currentYear = new Date().getFullYear();
-        
-        // Generate 12 months for the current year
-        const months12 = [];
-        const monthKeys12 = [];
-        for (let i = 1; i <= 12; i++) {
-            months12.push(`${i}월`);
-            monthKeys12.push(`${currentYear}-${String(i).padStart(2, '0')}`);
+        const kstToday = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().split('T')[0];
+        const currentMonthKey = kstToday.substring(0, 7);
+        const currentMinistryYear = getMinistryYearFromDateStr(kstToday);
+
+        const yearSelect = document.getElementById('attendanceChartYearSelect');
+        if (yearSelect) {
+            if (!yearSelect.dataset.initialized) {
+                const yearSet = new Set([currentMinistryYear]);
+                meetings.forEach(m => {
+                    if (m.date) yearSet.add(getMinistryYearFromDateStr(m.date));
+                });
+                const sortedYears = Array.from(yearSet).sort((a, b) => b - a);
+                yearSelect.innerHTML = sortedYears.map(y => {
+                    const prevShort = String(y - 1).slice(-2);
+                    const curShort = String(y).slice(-2);
+                    const curLabel = y === currentMinistryYear ? ' · 현재' : '';
+                    return `<option value="${y}">${y}년 (${prevShort}.12~${curShort}.11)${curLabel}</option>`;
+                }).join('');
+                yearSelect.value = String(selectedYear || currentMinistryYear);
+                yearSelect.dataset.initialized = '1';
+                yearSelect.addEventListener('change', () => {
+                    fetchAttendanceCharts(Number(yearSelect.value));
+                });
+            } else if (selectedYear !== null) {
+                yearSelect.value = String(selectedYear);
+            }
         }
 
-        const currentMonthKey = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+        const targetYear = selectedYear ? Number(selectedYear) : (yearSelect && yearSelect.value ? Number(yearSelect.value) : currentMinistryYear);
+        const prevShort = String(targetYear - 1).slice(-2);
+        const curShort = String(targetYear).slice(-2);
+        document.querySelectorAll('.chart-period-label').forEach(el => {
+            el.textContent = `(${prevShort}.12~${curShort}.11)`;
+        });
+
+        // Generate 12 months for the ministry year (Dec of targetYear-1 through Nov of targetYear)
+        const months12 = [`${prevShort}.12월`];
+        const monthKeys12 = [`${targetYear - 1}-12`];
+        for (let i = 1; i <= 11; i++) {
+            months12.push(`${i}월`);
+            monthKeys12.push(`${targetYear}-${String(i).padStart(2, '0')}`);
+        }
         
         // Data structure
         const categories = {
@@ -552,13 +608,11 @@ async function fetchAttendanceCharts() {
         const genericParishMeetings = [];
 
         meetings.forEach(m => {
-            const mDate = new Date(m.date);
-            if (mDate.getMonth() === currentMonth && mDate.getFullYear() === currentYear) {
+            const monthKey = String(m.date || '').substring(0, 7);
+            if (monthKey === currentMonthKey) {
                 if(m.type.includes('심방')) visitations++;
                 if(m.type.includes('상담')) counselings++;
             }
-
-            const monthKey = `${mDate.getFullYear()}-${String(mDate.getMonth()+1).padStart(2, '0')}`;
 
             let chartKey = null;
             let groupName = '전체';
@@ -587,10 +641,10 @@ async function fetchAttendanceCharts() {
                 useDistrictBreakdown = true;
             } else if (m.type.includes('구역모임')) {
                 chartKey = 'distChart';
-                groupName = m.type.replace('구역모임', '').trim() || '구역';
+                groupName = normalizeDistrictChartKey(m.type.replace('구역모임', '').trim() || '구역', false);
             } else if (m.type.includes('조모임')) {
                 chartKey = 'grpChart';
-                groupName = m.type.replace('조모임', '').trim() || '조';
+                groupName = normalizeDistrictChartKey(m.type.replace('조모임', '').trim() || '조', false);
             } else if (m.type.includes('형제모임')) {
                 chartKey = 'broChart';
                 groupName = m.type.replace('형제모임', '').trim() || '형제';
@@ -615,10 +669,10 @@ async function fetchAttendanceCharts() {
                         const count = distAttendees[dist] || 0;
                         if (count === 0) return;
 
-                        // 구역/조모임 차트는 기존 계열 키가 "581" 형태이므로 "581구역" → "581"로 정규화해 합친다.
+                        // 581/741, 582/742, 583/743 명칭 변경된 구역을 하나로 통합 집계한다.
                         const subGroupName = (chartKey === 'distChart' || chartKey === 'grpChart')
-                            ? (dist.replace('구역', '').trim() || dist)
-                            : dist;
+                            ? normalizeDistrictChartKey(dist, false)
+                            : normalizeDistrictChartKey(dist, true);
 
                         if (!categories[chartKey][subGroupName]) {
                             categories[chartKey][subGroupName] = {};
@@ -677,7 +731,7 @@ async function fetchAttendanceCharts() {
                 const count = distAttendees[dist] || 0;
                 if (count === 0) return;
 
-                const normDist = dist.replace('구역', '').trim() || dist;
+                const normDist = normalizeDistrictChartKey(dist, false);
                 if (hasRealDistrictMeeting[normDist] && hasRealDistrictMeeting[normDist][monthKey]) return;
 
                 if (!categories['distChart'][normDist]) {
@@ -746,6 +800,12 @@ async function fetchAttendanceCharts() {
             
             const getGroupColor = (name, index) => {
                 const fixedColors = {
+                    '581/741구역': '#3b82f6', // 파랑
+                    '582/742구역': '#10b981', // 초록
+                    '583/743구역': '#f59e0b', // 노랑
+                    '581/741': '#3b82f6',
+                    '582/742': '#10b981',
+                    '583/743': '#f59e0b',
                     '741구역': '#3b82f6', // 파랑
                     '742구역': '#10b981', // 초록
                     '743구역': '#f59e0b', // 노랑
@@ -822,7 +882,7 @@ async function fetchAttendanceCharts() {
                     });
                     if (vals.length > 0) {
                         const gAvg = vals.reduce((a, b) => a + b, 0) / vals.length;
-                        const gLabel = /^\d+$/.test(g) ? `${g}구역` : g;
+                        const gLabel = /^(\d+|\d+\/\d+)$/.test(g) ? `${g}구역` : g;
                         parts.push(`${gLabel} ${gAvg.toFixed(1)}명`);
                     }
                 });
@@ -1307,9 +1367,18 @@ function showDetailPanel(groupName, monthKey, monthLabel, allMeetings, chartId =
     detailPanelSubtitle.textContent = `${monthLabel} 전체 모임 내역`;
     
     // Filter meetings matching the exact monthKey (YYYY-MM) and the groupName
+    const aliasMap = {
+        '581/741': ['581', '741'],
+        '582/742': ['582', '742'],
+        '583/743': ['583', '743'],
+        '581/741구역': ['581', '741'],
+        '582/742구역': ['582', '742'],
+        '583/743구역': ['583', '743']
+    };
+    const aliases = aliasMap[groupName];
+
     const filtered = allMeetings.filter(m => {
-        const mDate = new Date(m.date);
-        const mk = `${mDate.getFullYear()}-${String(mDate.getMonth()+1).padStart(2, '0')}`;
+        const mk = String(m.date || '').substring(0, 7);
         if (mk !== monthKey) return false;
         
         if (chartId === 'broChart') {
@@ -1317,6 +1386,17 @@ function showDetailPanel(groupName, monthKey, monthLabel, allMeetings, chartId =
         }
         if (chartId === 'ythChart') {
             return m.type.includes('청년모임');
+        }
+        if (aliases) {
+            const t = m.type || '';
+            const hasAlias = aliases.some(a => t.includes(a));
+            if (chartId === 'distChart') {
+                return (hasAlias && t.includes('구역')) || (t.includes('교구전체모임') && !(m.title || '').includes('조') && !(m.title || '').includes('기도모임'));
+            }
+            if (chartId === 'grpChart') {
+                return (hasAlias && t.includes('조')) || t.includes('전체조모임') || (t.includes('교구전체모임') && (m.title || '').includes('조'));
+            }
+            return hasAlias;
         }
         
         return m.type.includes(groupName);

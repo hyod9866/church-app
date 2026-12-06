@@ -97,7 +97,41 @@ document.addEventListener('DOMContentLoaded', () => {
     const filterCategory = document.getElementById('filterCategory');
     const filterStatus = document.getElementById('filterStatus');
     const filterMemberStatus = document.getElementById('filterMemberStatus');
+    const filterAttendancePeriod = document.getElementById('filterAttendancePeriod');
     const roleCheckboxes = document.querySelectorAll('.role-filter');
+
+    const getCurrentMinistryYear = () => {
+        const todayStr = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().split('T')[0];
+        const [y, m] = todayStr.split('-').map(Number);
+        return m === 12 ? y + 1 : y;
+    };
+
+    if (filterAttendancePeriod) {
+        const curYear = getCurrentMinistryYear();
+        const minYear = Math.min(2024, curYear);
+        const options = [];
+        for (let y = curYear; y >= minYear; y--) {
+            const prevShort = String(y - 1).slice(-2);
+            const curShort = String(y).slice(-2);
+            options.push(`<option value="${y}">출석: ${y}년 (${prevShort}.12~${curShort}.11)</option>`);
+        }
+        options.push('<option value="all">출석: 총 기준 (전체)</option>');
+        filterAttendancePeriod.innerHTML = options.join('');
+        filterAttendancePeriod.value = String(curYear);
+
+        filterAttendancePeriod.addEventListener('change', async () => {
+            try {
+                const period = filterAttendancePeriod.value || String(curYear);
+                const res = await fetch(`/api/members/attendance-rates?year=${encodeURIComponent(period)}`);
+                if (res.ok) {
+                    attendanceRates = await res.json();
+                    applyFilters();
+                }
+            } catch (err) {
+                console.error('출석률 기간 변경 실패:', err);
+            }
+        });
+    }
     const btnEditSortMode = document.getElementById('btnEditSortMode');
     const btnSaveSort = document.getElementById('btnSaveSort');
     const btnCustomSort = document.getElementById('btnCustomSort');
@@ -126,9 +160,10 @@ document.addEventListener('DOMContentLoaded', () => {
             // 내려주기 때문에, 전도대상(비성도)으로 등록된 사람은 이 화면 어떤 필터를 걸어도
             // 검색 결과에 절대 나오지 않는 문제가 있었다. 여기서는 일단 전부(성도+전도대상) 받아온
             // 뒤, 화면의 filterMemberStatus 셀렉트(기본값 '성도만')로 클라이언트에서 걸러낸다.
+            const period = filterAttendancePeriod ? filterAttendancePeriod.value : String(getCurrentMinistryYear());
             const [response, ratesResponse] = await Promise.all([
                 fetch('/api/members/search?status=all&member_status=all'),
-                fetch('/api/members/attendance-rates')
+                fetch(`/api/members/attendance-rates?year=${encodeURIComponent(period)}`)
             ]);
             allMembersData = await response.json();
             attendanceRates = await ratesResponse.json();
