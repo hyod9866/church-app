@@ -165,11 +165,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const affil = getAffilLabel(y);
             const myHist = getHistoryForYouth(y);
             const latest = myHist[0];
+            const isDating = latest && latest.status === '교제중';
             const partnerName = latest ? (y.bs === 'B' ? latest.sister_name : latest.brother_name) : '';
             const details = [y.church_service, y.job, y.region, y.salvation_year ? `구원 ${y.salvation_year}` : ''].filter(Boolean).join(' · ');
 
+            const cardToneCls = y.excluded
+                ? 'opacity-45 border-dashed border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0B0F19]/40'
+                : (isDating
+                    ? 'opacity-55 hover:opacity-85 saturate-50 border-slate-200/60 dark:border-slate-800/60 bg-slate-100/70 dark:bg-slate-900/40'
+                    : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-[#0B0F19]/40 hover:border-blue-400/60');
+
             return `
-                <div class="etc-youth-card p-2 rounded-xl border ${y.excluded ? 'opacity-60 border-dashed' : 'border-slate-200/80 dark:border-slate-800'} bg-slate-50/60 dark:bg-[#0B0F19]/40 hover:border-blue-400/60 transition flex flex-col justify-between gap-1.5" data-id="${esc(y.id)}">
+                <div class="etc-youth-card p-2 rounded-xl border ${cardToneCls} transition flex flex-col justify-between gap-1.5" data-id="${esc(y.id)}">
                     <div class="space-y-1">
                         <div class="flex items-start gap-1.5 min-w-0">
                             ${y.photo_url
