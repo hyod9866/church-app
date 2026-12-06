@@ -68,11 +68,11 @@ document.addEventListener('DOMContentLoaded', () => {
         return `${String(by).slice(-2)}년생 (${age}세)`;
     };
 
-    const getAffilLabel = (y) => {
+    const getAffilLabel = (y, includeDistrict = false) => {
         const parts = [];
         if (y.church && y.church !== '서울중앙교회') parts.push(y.church);
-        if (y.parish) parts.push(y.parish);
-        if (y.district) parts.push(y.district);
+        if (y.parish && y.parish !== '교구정보없음') parts.push(y.parish);
+        if (includeDistrict && y.district && y.district !== '구역정보없음') parts.push(y.district);
         return parts.join(' ') || '소속 미입력';
     };
 
@@ -286,10 +286,12 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('youthParish').value = youthObj?.parish || '';
         document.getElementById('youthDistrict').value = youthObj?.district || youthObj?.phone || '';
 
-        ['youthName', 'youthBs', 'youthBirthYear', 'youthChurch', 'youthParish', 'youthDistrict'].forEach(id => {
+        ['youthName', 'youthBs', 'youthChurch', 'youthParish', 'youthDistrict'].forEach(id => {
             const inp = document.getElementById(id);
             if (inp) inp.disabled = isInternal;
         });
+        const birthInp = document.getElementById('youthBirthYear');
+        if (birthInp) birthInp.disabled = false;
 
         document.getElementById('youthChurchService').value = youthObj?.church_service || '';
         document.getElementById('youthJob').value = youthObj?.job || '';
@@ -476,6 +478,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const id = document.getElementById('youthFormId').value;
             const source = document.getElementById('youthFormSource').value;
             const payload = {
+                birth_year: document.getElementById('youthBirthYear')?.value.trim() || '',
                 church_service: document.getElementById('youthChurchService')?.value.trim() || '',
                 job: document.getElementById('youthJob').value.trim(),
                 region: document.getElementById('youthRegion').value.trim(),

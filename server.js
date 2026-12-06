@@ -8647,7 +8647,7 @@ app.get('/api/etc/overview', async (req, res) => {
           source: 'internal',
           name: m.name,
           bs: m.bs || 'B',
-          birth_year: m.birth_year || '',
+          birth_year: meta.birth_year || m.birth_year || '',
           church: m.church || '서울중앙교회',
           parish: m.parish || '',
           district: m.district || '',
@@ -8733,6 +8733,7 @@ app.put('/api/etc/youth/:id', express.json({ limit: '2mb' }), async (req, res) =
     if (id.startsWith('m_')) {
       const nextMeta = {
         ...(store.metaByKey?.[id] || {}),
+        ...(b.birth_year !== undefined ? { birth_year: String(b.birth_year || '').trim() } : {}),
         ...(b.job !== undefined ? { job: String(b.job || '').trim() } : {}),
         ...(b.region !== undefined ? { region: String(b.region || '').trim() } : {}),
         ...(b.height !== undefined ? { height: String(b.height || '').trim() } : {}),
