@@ -8809,7 +8809,7 @@ app.post('/api/etc/history', express.json(), async (req, res) => {
       sister_id: String(b.sister_id || '').trim(),
       sister_name,
       sister_info: String(b.sister_info || '').trim(),
-      status: String(b.status || '소개').trim(),
+      status: String(b.status || '-').trim(),
       memo: String(b.memo || '').trim(),
       created_at: new Date().toISOString()
     };

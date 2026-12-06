@@ -126,6 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <div class="flex items-center gap-1 shrink-0">
                             <button type="button" class="etc-add-hist-btn px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[10px] font-black cursor-pointer" data-id="${esc(y.id)}">+ 이력</button>
                             <button type="button" class="etc-edit-youth-btn px-2 py-1 rounded-lg bg-white hover:bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-bold cursor-pointer" data-id="${esc(y.id)}">상세</button>
+                            <button type="button" class="etc-toggle-exclude-btn px-2 py-1 rounded-lg ${y.excluded ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/30 dark:text-rose-300'} text-[10px] font-bold cursor-pointer" data-id="${esc(y.id)}">${y.excluded ? '복구' : '제외'}</button>
                         </div>
                     </div>
                     ${y.memo ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">${esc(y.memo)}</p>` : ''}
@@ -341,7 +342,8 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('etcHistoryModalTitle').textContent = isEdit ? '소개 이력 수정' : '소개 이력 기록';
         document.getElementById('historyFormId').value = isEdit ? existingHist.id : '';
         document.getElementById('historyDate').value = isEdit ? existingHist.date : getTodayKst();
-        document.getElementById('historyStatus').value = isEdit ? existingHist.status : '소개';
+        const stVal = isEdit && existingHist.status === '교제중' ? '교제중' : '-';
+        document.getElementById('historyStatus').value = stVal;
         document.getElementById('historyMemo').value = isEdit ? (existingHist.memo || '') : '';
 
         const pairBox = document.getElementById('historyPairSelectors');
@@ -428,6 +430,25 @@ document.addEventListener('DOMContentLoaded', () => {
         if (editYouthBtn) {
             const y = allYouth.find(x => x.id === editYouthBtn.dataset.id);
             if (y) openYouthModal(y);
+            return;
+        }
+        const toggleExclBtn = e.target.closest('.etc-toggle-exclude-btn');
+        if (toggleExclBtn) {
+            const y = allYouth.find(x => x.id === toggleExclBtn.dataset.id);
+            if (!y) return;
+            const nextExcluded = !y.excluded;
+            y.excluded = nextExcluded;
+            renderAll();
+            const res = await fetch(`/api/etc/youth/${encodeURIComponent(y.id)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ excluded: nextExcluded })
+            });
+            if (!res.ok) {
+                y.excluded = !nextExcluded;
+                renderAll();
+                alert('처리에 실패했습니다.');
+            }
             return;
         }
         const addHistBtn = e.target.closest('.etc-add-hist-btn');
