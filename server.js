@@ -8622,7 +8622,7 @@ app.get('/api/etc/overview', async (req, res) => {
       fetchAllRows((from, to) =>
         supabase
           .from('members')
-          .select('id, name, bs, birth_year, church, parish, district, category, position, church_service, marital_status, salvation_date, phone, address, memo, status, member_status')
+          .select('id, name, bs, birth_year, church, parish, district, category, position, church_service, marital_status, salvation_date, phone, address, status, member_status')
           .eq('status', 'active')
           .eq('member_status', 'member')
           .neq('name', ANONYMOUS_COUNSELING_NAME)
