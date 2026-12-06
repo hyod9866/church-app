@@ -173,8 +173,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     <div class="space-y-1">
                         <div class="flex items-start gap-1.5 min-w-0">
                             ${y.photo_url
-                                ? `<button type="button" class="etc-photo-zoom w-8 h-8 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 cursor-zoom-in" data-photo="${esc(y.photo_url)}" data-name="${esc(y.name)}"><img src="${esc(y.photo_url)}" alt="${esc(y.name)}" class="w-full h-full object-cover"></button>`
-                                : `<div class="w-8 h-8 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-800/80 flex items-center justify-center shrink-0 font-black text-[11px] ${y.bs === 'B' ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400'}">${esc(String(y.name || '?').slice(0, 1))}</div>`
+                                ? `<button type="button" class="etc-photo-zoom w-14 h-14 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 cursor-zoom-in shadow-sm" data-photo="${esc(y.photo_url)}" data-name="${esc(y.name)}"><img src="${esc(y.photo_url)}" alt="${esc(y.name)}" class="w-full h-full object-cover"></button>`
+                                : `<div class="w-14 h-14 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-800/80 flex items-center justify-center shrink-0 font-black text-base ${y.bs === 'B' ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400'}">${esc(String(y.name || '?').slice(0, 1))}</div>`
                             }
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-1 flex-wrap leading-tight">
