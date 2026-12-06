@@ -7,6 +7,55 @@ document.addEventListener('DOMContentLoaded', () => {
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[ch]));
 
+    function compressImageToDataUrl(file, maxDim = 600) {
+        return new Promise((resolve, reject) => {
+            if (!file) return resolve('');
+            const reader = new FileReader();
+            reader.onerror = reject;
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onerror = reject;
+                img.onload = () => {
+                    let w = img.width, h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/jpeg', 0.8));
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    function openPhotoViewer(url, caption) {
+        if (!url) return;
+        const old = document.getElementById('etcPhotoViewerOverlay');
+        if (old) old.remove();
+        const ov = document.createElement('div');
+        ov.id = 'etcPhotoViewerOverlay';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;cursor:zoom-out;';
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = caption || '사진';
+        img.style.cssText = 'max-width:94vw;max-height:84vh;object-fit:contain;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);';
+        const cap = document.createElement('div');
+        cap.textContent = (caption ? caption + '  ·  ' : '') + '화면을 누르면 닫힙니다';
+        cap.style.cssText = 'margin-top:10px;color:rgba(255,255,255,.9);font-weight:700;font-size:13px;';
+        const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+        const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+        ov.addEventListener('click', close);
+        document.addEventListener('keydown', onKey);
+        ov.appendChild(img);
+        ov.appendChild(cap);
+        document.body.appendChild(ov);
+    }
+
     const getTodayKst = () => {
         const now = new Date(Date.now() + 9 * 60 * 60 * 1000);
         return now.toISOString().split('T')[0];
@@ -122,14 +171,20 @@ document.addEventListener('DOMContentLoaded', () => {
             return `
                 <div class="etc-youth-card p-3 rounded-xl border ${y.excluded ? 'opacity-60 border-dashed' : 'border-slate-200/80 dark:border-slate-800'} bg-slate-50/50 dark:bg-[#0B0F19]/40 hover:border-blue-400/60 transition space-y-1.5" data-id="${esc(y.id)}">
                     <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="font-black text-sm text-slate-800 dark:text-slate-100">${esc(y.name)}</span>
-                                ${ageStr ? `<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${esc(ageStr)}</span>` : ''}
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${y.source === 'external' ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300' : 'bg-slate-200/70 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}">${esc(affil)}</span>
-                                ${y.excluded ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-600 text-[9px] font-black">숨김</span>' : ''}
+                        <div class="flex items-start gap-2.5 min-w-0">
+                            ${y.photo_url
+                                ? `<button type="button" class="etc-photo-zoom w-11 h-11 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 cursor-zoom-in" data-photo="${esc(y.photo_url)}" data-name="${esc(y.name)}"><img src="${esc(y.photo_url)}" alt="${esc(y.name)}" class="w-full h-full object-cover"></button>`
+                                : `<div class="w-11 h-11 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-800/80 flex items-center justify-center shrink-0 font-black text-xs ${y.bs === 'B' ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400'}">${esc(String(y.name || '?').slice(0, 1))}</div>`
+                            }
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-black text-sm text-slate-800 dark:text-slate-100">${esc(y.name)}</span>
+                                    ${ageStr ? `<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${esc(ageStr)}</span>` : ''}
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${y.source === 'external' ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300' : 'bg-slate-200/70 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}">${esc(affil)}</span>
+                                    ${y.excluded ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-600 text-[9px] font-black">숨김</span>' : ''}
+                                </div>
+                                ${details ? `<div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mt-0.5">${esc(details)}</div>` : ''}
                             </div>
-                            ${details ? `<div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mt-0.5">${esc(details)}</div>` : ''}
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
                             <button type="button" class="etc-add-hist-btn px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[10px] font-black cursor-pointer" data-id="${esc(y.id)}">+ 이력</button>
@@ -239,6 +294,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('youthSalvationYear').value = youthObj?.salvation_year || '';
         document.getElementById('youthHeight').value = youthObj?.height || '';
         document.getElementById('youthMemo').value = youthObj?.memo || '';
+        setYouthModalPhoto(youthObj?.photo_url || '');
 
         const exclWrap = document.getElementById('youthExcludedWrap');
         const exclChk = document.getElementById('youthExcluded');
@@ -277,6 +333,64 @@ document.addEventListener('DOMContentLoaded', () => {
         youthModal.classList.remove('hidden');
     }
 
+    function setYouthModalPhoto(url) {
+        const clean = String(url || '').trim();
+        const urlInp = document.getElementById('youthPhotoUrl');
+        const img = document.getElementById('youthPhotoPreview');
+        const ph = document.getElementById('youthPhotoPlaceholder');
+        const clr = document.getElementById('clearYouthPhotoBtn');
+        const fileInp = document.getElementById('youthPhotoFile');
+        if (urlInp) urlInp.value = clean;
+        if (fileInp) fileInp.value = '';
+        if (img && ph && clr) {
+            if (clean) {
+                img.src = clean;
+                img.classList.remove('hidden');
+                ph.classList.add('hidden');
+                clr.classList.remove('hidden');
+            } else {
+                img.src = '';
+                img.classList.add('hidden');
+                ph.classList.remove('hidden');
+                clr.classList.add('hidden');
+            }
+        }
+    }
+
+    document.getElementById('youthPhotoFile')?.addEventListener('change', async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const dataUrl = await compressImageToDataUrl(f, 600);
+        setYouthModalPhoto(dataUrl);
+    });
+    document.getElementById('clearYouthPhotoBtn')?.addEventListener('click', () => setYouthModalPhoto(''));
+
+    function setManualHistoryPhoto(side, url) {
+        const clean = String(url || '').trim();
+        const prefix = side === 'B' ? 'Brother' : 'Sister';
+        const inp = document.getElementById(`history${prefix}ManualPhoto`);
+        const img = document.getElementById(`history${prefix}ManualPhotoPreview`);
+        const clr = document.getElementById(`clear${prefix}ManualPhoto`);
+        const fileInp = document.getElementById(`history${prefix}ManualPhotoFile`);
+        if (inp) inp.value = clean;
+        if (fileInp) fileInp.value = '';
+        if (img && clr) {
+            if (clean) { img.src = clean; img.classList.remove('hidden'); clr.classList.remove('hidden'); }
+            else { img.src = ''; img.classList.add('hidden'); clr.classList.add('hidden'); }
+        }
+    }
+
+    document.getElementById('historyBrotherManualPhotoFile')?.addEventListener('change', async (e) => {
+        const f = e.target.files?.[0];
+        if (f) setManualHistoryPhoto('B', await compressImageToDataUrl(f, 600));
+    });
+    document.getElementById('clearBrotherManualPhoto')?.addEventListener('click', () => setManualHistoryPhoto('B', ''));
+    document.getElementById('historySisterManualPhotoFile')?.addEventListener('change', async (e) => {
+        const f = e.target.files?.[0];
+        if (f) setManualHistoryPhoto('S', await compressImageToDataUrl(f, 600));
+    });
+    document.getElementById('clearSisterManualPhoto')?.addEventListener('click', () => setManualHistoryPhoto('S', ''));
+
     if (youthForm) {
         youthForm.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -287,6 +401,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 region: document.getElementById('youthRegion').value.trim(),
                 salvation_year: document.getElementById('youthSalvationYear').value.trim(),
                 height: document.getElementById('youthHeight').value.trim(),
+                photo_url: document.getElementById('youthPhotoUrl')?.value.trim() || '',
                 memo: document.getElementById('youthMemo').value.trim(),
                 excluded: document.getElementById('youthExcluded').checked
             };
@@ -379,10 +494,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const sisters = allYouth.filter(y => y.bs === 'S');
             populateYouthSelect('historyBrotherSelect', brothers, preselectYouth?.bs === 'B' ? preselectYouth.id : '');
             populateYouthSelect('historySisterSelect', sisters, preselectYouth?.bs === 'S' ? preselectYouth.id : '');
-            ['historyBrotherManualName', 'historyBrotherManualInfo', 'historySisterManualName', 'historySisterManualInfo'].forEach(id => {
+            ['historyBrotherManualName', 'historyBrotherManualChurch', 'historyBrotherManualBirth', 'historySisterManualName', 'historySisterManualChurch', 'historySisterManualBirth'].forEach(id => {
                 const inp = document.getElementById(id);
                 if (inp) inp.value = '';
             });
+            setManualHistoryPhoto('B', '');
+            setManualHistoryPhoto('S', '');
             syncManualPairInputs();
         }
         historyModal.classList.remove('hidden');
@@ -409,21 +526,34 @@ document.addEventListener('DOMContentLoaded', () => {
                 const bObj = bId && bId !== '__manual__' ? allYouth.find(y => y.id === bId) : null;
                 const sObj = sId && sId !== '__manual__' ? allYouth.find(y => y.id === sId) : null;
 
+                const formatManualInfo = (prefix) => {
+                    const ch = (document.getElementById(`history${prefix}ManualChurch`)?.value || '').trim();
+                    const by = (document.getElementById(`history${prefix}ManualBirth`)?.value || '').trim();
+                    const byLabel = by ? (by.length === 4 ? `${by.slice(-2)}년` : (by.endsWith('년') || by.endsWith('세') ? by : `${by}년`)) : '';
+                    return [ch, byLabel].filter(Boolean).join(' · ');
+                };
+
                 const brother_name = bId === '__manual__'
                     ? (document.getElementById('historyBrotherManualName')?.value || '').trim()
                     : (bObj?.name || '');
                 const brother_info = bId === '__manual__'
-                    ? (document.getElementById('historyBrotherManualInfo')?.value || '').trim()
+                    ? formatManualInfo('Brother')
                     : (bObj ? `${getAffilLabel(bObj)}${bObj.birth_year ? ' · ' + String(bObj.birth_year).slice(-2) + '년' : ''}` : '');
+                const brother_photo = bId === '__manual__'
+                    ? (document.getElementById('historyBrotherManualPhoto')?.value || '').trim()
+                    : (bObj?.photo_url || '');
 
                 const sister_name = sId === '__manual__'
                     ? (document.getElementById('historySisterManualName')?.value || '').trim()
                     : (sObj?.name || '');
                 const sister_info = sId === '__manual__'
-                    ? (document.getElementById('historySisterManualInfo')?.value || '').trim()
+                    ? formatManualInfo('Sister')
                     : (sObj ? `${getAffilLabel(sObj)}${sObj.birth_year ? ' · ' + String(sObj.birth_year).slice(-2) + '년' : ''}` : '');
+                const sister_photo = sId === '__manual__'
+                    ? (document.getElementById('historySisterManualPhoto')?.value || '').trim()
+                    : (sObj?.photo_url || '');
 
-                if (!brother_name || !sister_name) return alert('형제와 자매를 모두 선택하거나 이름을 입력해 주세요.');
+                if (!brother_name || !sister_name) return alert('형제와 자매 이름을 모두 입력해 주세요.');
                 const res = await fetch('/api/etc/history', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -434,9 +564,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         brother_id: bObj ? bObj.id : '',
                         brother_name,
                         brother_info,
+                        brother_photo,
                         sister_id: sObj ? sObj.id : '',
                         sister_name,
-                        sister_info
+                        sister_info,
+                        sister_photo
                     })
                 });
                 if (!res.ok) return alert('등록에 실패했습니다.');
@@ -472,6 +604,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.addEventListener('click', async (e) => {
+        const zoomBtn = e.target.closest('.etc-photo-zoom');
+        if (zoomBtn) {
+            openPhotoViewer(zoomBtn.dataset.photo, zoomBtn.dataset.name);
+            return;
+        }
         const editYouthBtn = e.target.closest('.etc-edit-youth-btn');
         if (editYouthBtn) {
             const y = allYouth.find(x => x.id === editYouthBtn.dataset.id);

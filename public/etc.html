@@ -37,8 +37,8 @@
         </div>
     </header>
 
-    <!-- Main Container -->
-    <main class="flex-1 max-w-7xl w-full mx-auto p-3 md:p-6 space-y-4">
+    <!-- Main Container (좌우 여백 최소화) -->
+    <main class="flex-1 w-full px-2 sm:px-3 md:px-4 py-3 space-y-3">
 
         <!-- Top Summary & Controls -->
         <section class="bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-4 shadow-sm space-y-3">
@@ -176,6 +176,24 @@
                 </div>
 
                 <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">사진 (선택)</label>
+                    <div class="flex items-center gap-3">
+                        <div id="youthPhotoPreviewWrap" class="w-14 h-14 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
+                            <img id="youthPhotoPreview" src="" alt="" class="hidden w-full h-full object-cover">
+                            <i id="youthPhotoPlaceholder" class="fa-solid fa-user text-slate-400 text-lg"></i>
+                        </div>
+                        <input type="hidden" id="youthPhotoUrl" value="">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer transition">
+                                사진 선택
+                                <input id="youthPhotoFile" type="file" accept="image/*" class="hidden">
+                            </label>
+                            <button type="button" id="clearYouthPhotoBtn" class="hidden px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold cursor-pointer">삭제</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
                     <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">성향 · 신앙 · 가정 · 희망사항 메모</label>
                     <textarea id="youthMemo" rows="3" placeholder="한눈에 참고할 특징이나 희망 조건을 적어두세요..." class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs md:text-sm font-medium bg-white dark:bg-slate-800"></textarea>
                 </div>
@@ -205,13 +223,13 @@
     </div>
 
     <!-- Modal: Add / Edit Match History -->
-    <div id="etcHistoryModal" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm hidden z-[110] flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-[#131B2E] w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+    <div id="etcHistoryModal" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm hidden z-[110] flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white dark:bg-[#131B2E] w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden max-h-[92vh] flex flex-col">
             <div class="p-4 bg-gradient-to-r from-blue-800 to-indigo-900 text-white flex justify-between items-center">
                 <h3 id="etcHistoryModalTitle" class="font-black text-base">소개 이력 기록</h3>
                 <button type="button" id="closeEtcHistoryModal" class="text-white/70 hover:text-white cursor-pointer text-lg font-bold">✕</button>
             </div>
-            <form id="etcHistoryForm" class="p-5 space-y-3.5">
+            <form id="etcHistoryForm" class="p-4 sm:p-5 space-y-3.5 overflow-y-auto no-scrollbar">
                 <input type="hidden" id="historyFormId" value="">
                 <div class="grid grid-cols-2 gap-3">
                     <div>
@@ -230,17 +248,41 @@
                     <div class="space-y-1.5">
                         <label class="block text-[10px] font-black text-blue-600 dark:text-blue-400 uppercase mb-1">형제 *</label>
                         <select id="historyBrotherSelect" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs md:text-sm font-bold bg-white dark:bg-slate-800"></select>
-                        <div id="historyBrotherManualWrap" class="hidden space-y-1.5 pt-1">
-                            <input id="historyBrotherManualName" type="text" placeholder="형제 이름 *" class="w-full border border-blue-200 dark:border-blue-800 rounded-xl px-3 py-1.5 text-xs font-bold bg-blue-50/40 dark:bg-slate-800">
-                            <input id="historyBrotherManualInfo" type="text" placeholder="소속/나이 (예: 타교회 · 96년)" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-medium bg-white dark:bg-slate-800">
+                        <div id="historyBrotherManualWrap" class="hidden space-y-1.5 pt-1 p-2.5 rounded-xl bg-blue-50/40 dark:bg-slate-800/60 border border-blue-100 dark:border-slate-700">
+                            <input id="historyBrotherManualName" type="text" placeholder="이름 *" class="w-full border border-blue-200 dark:border-blue-800 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white dark:bg-slate-800">
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <input id="historyBrotherManualChurch" type="text" placeholder="소속 교회 (선택)" class="w-full border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-slate-800">
+                                <input id="historyBrotherManualBirth" type="text" placeholder="출생연도 (예: 1996)" class="w-full border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-slate-800">
+                            </div>
+                            <div class="flex items-center gap-2 pt-0.5">
+                                <input type="hidden" id="historyBrotherManualPhoto" value="">
+                                <img id="historyBrotherManualPhotoPreview" src="" alt="" class="hidden w-8 h-8 rounded-lg object-cover border border-slate-200">
+                                <label class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[11px] font-bold cursor-pointer">
+                                    사진 첨부
+                                    <input id="historyBrotherManualPhotoFile" type="file" accept="image/*" class="hidden">
+                                </label>
+                                <button type="button" id="clearBrotherManualPhoto" class="hidden text-[11px] font-bold text-rose-500 cursor-pointer">삭제</button>
+                            </div>
                         </div>
                     </div>
                     <div class="space-y-1.5">
                         <label class="block text-[10px] font-black text-rose-600 dark:text-rose-400 uppercase mb-1">자매 *</label>
                         <select id="historySisterSelect" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs md:text-sm font-bold bg-white dark:bg-slate-800"></select>
-                        <div id="historySisterManualWrap" class="hidden space-y-1.5 pt-1">
-                            <input id="historySisterManualName" type="text" placeholder="자매 이름 *" class="w-full border border-rose-200 dark:border-rose-800 rounded-xl px-3 py-1.5 text-xs font-bold bg-rose-50/40 dark:bg-slate-800">
-                            <input id="historySisterManualInfo" type="text" placeholder="소속/나이 (예: 타교회 · 98년)" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-medium bg-white dark:bg-slate-800">
+                        <div id="historySisterManualWrap" class="hidden space-y-1.5 pt-1 p-2.5 rounded-xl bg-rose-50/40 dark:bg-slate-800/60 border border-rose-100 dark:border-slate-700">
+                            <input id="historySisterManualName" type="text" placeholder="이름 *" class="w-full border border-rose-200 dark:border-rose-800 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white dark:bg-slate-800">
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <input id="historySisterManualChurch" type="text" placeholder="소속 교회 (선택)" class="w-full border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-slate-800">
+                                <input id="historySisterManualBirth" type="text" placeholder="출생연도 (예: 1998)" class="w-full border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-slate-800">
+                            </div>
+                            <div class="flex items-center gap-2 pt-0.5">
+                                <input type="hidden" id="historySisterManualPhoto" value="">
+                                <img id="historySisterManualPhotoPreview" src="" alt="" class="hidden w-8 h-8 rounded-lg object-cover border border-slate-200">
+                                <label class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[11px] font-bold cursor-pointer">
+                                    사진 첨부
+                                    <input id="historySisterManualPhotoFile" type="file" accept="image/*" class="hidden">
+                                </label>
+                                <button type="button" id="clearSisterManualPhoto" class="hidden text-[11px] font-bold text-rose-500 cursor-pointer">삭제</button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -258,6 +300,6 @@
 
     <script src="/js/theme.js?v=final-theme-fix-10"></script>
     <script src="/js/guest-banner.js?v=20261206-1"></script>
-    <script src="/js/etc.js?v=20261206-5"></script>
+    <script src="/js/etc.js?v=20261206-6"></script>
 </body>
 </html>

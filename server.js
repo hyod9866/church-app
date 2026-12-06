@@ -8658,6 +8658,7 @@ app.get('/api/etc/overview', async (req, res) => {
           job: meta.job || '',
           region: meta.region || '',
           height: meta.height || '',
+          photo_url: meta.photo_url || '',
           memo: meta.memo !== undefined ? meta.memo : '',
           excluded: !!meta.excluded
         };
@@ -8685,7 +8686,7 @@ app.get('/api/etc/overview', async (req, res) => {
 });
 
 // 타교구/타교회 청년 신규 등록
-app.post('/api/etc/youth', express.json(), async (req, res) => {
+app.post('/api/etc/youth', express.json({ limit: '2mb' }), async (req, res) => {
   try {
     const b = req.body || {};
     const name = String(b.name || '').trim();
@@ -8697,7 +8698,7 @@ app.post('/api/etc/youth', express.json(), async (req, res) => {
       name,
       bs: b.bs === 'S' ? 'S' : 'B',
       birth_year: String(b.birth_year || '').trim(),
-      church: String(b.church || '서울중앙교회').trim(),
+      church: String(b.church || '').trim(),
       parish: String(b.parish || '').trim(),
       district: String(b.district || '').trim(),
       phone: String(b.phone || '').trim(),
@@ -8705,6 +8706,7 @@ app.post('/api/etc/youth', express.json(), async (req, res) => {
       job: String(b.job || '').trim(),
       region: String(b.region || '').trim(),
       height: String(b.height || '').trim(),
+      photo_url: String(b.photo_url || '').trim(),
       memo: String(b.memo || '').trim(),
       excluded: false,
       created_at: new Date().toISOString()
@@ -8721,7 +8723,7 @@ app.post('/api/etc/youth', express.json(), async (req, res) => {
 });
 
 // 청년 정보/메모 수정 (내부 성도는 metaByKey에만 저장, 외부 청년은 externalYouth 수정)
-app.put('/api/etc/youth/:id', express.json(), async (req, res) => {
+app.put('/api/etc/youth/:id', express.json({ limit: '2mb' }), async (req, res) => {
   try {
     const id = String(req.params.id || '').trim();
     const b = req.body || {};
@@ -8733,6 +8735,7 @@ app.put('/api/etc/youth/:id', express.json(), async (req, res) => {
         ...(b.region !== undefined ? { region: String(b.region || '').trim() } : {}),
         ...(b.height !== undefined ? { height: String(b.height || '').trim() } : {}),
         ...(b.salvation_year !== undefined ? { salvation_year: String(b.salvation_year || '').trim() } : {}),
+        ...(b.photo_url !== undefined ? { photo_url: String(b.photo_url || '').trim() } : {}),
         ...(b.memo !== undefined ? { memo: String(b.memo || '').trim() } : {}),
         ...(b.excluded !== undefined ? { excluded: !!b.excluded } : {})
       };
@@ -8759,6 +8762,7 @@ app.put('/api/etc/youth/:id', express.json(), async (req, res) => {
         ...(b.job !== undefined ? { job: String(b.job || '').trim() } : {}),
         ...(b.region !== undefined ? { region: String(b.region || '').trim() } : {}),
         ...(b.height !== undefined ? { height: String(b.height || '').trim() } : {}),
+        ...(b.photo_url !== undefined ? { photo_url: String(b.photo_url || '').trim() } : {}),
         ...(b.memo !== undefined ? { memo: String(b.memo || '').trim() } : {}),
         ...(b.excluded !== undefined ? { excluded: !!b.excluded } : {})
       };
@@ -8790,7 +8794,7 @@ app.delete('/api/etc/youth/:id', async (req, res) => {
 });
 
 // 소개/매칭 이력 추가
-app.post('/api/etc/history', express.json(), async (req, res) => {
+app.post('/api/etc/history', express.json({ limit: '2mb' }), async (req, res) => {
   try {
     const b = req.body || {};
     const date = String(b.date || '').trim() || getKstTodayStr();
@@ -8806,9 +8810,11 @@ app.post('/api/etc/history', express.json(), async (req, res) => {
       brother_id: String(b.brother_id || '').trim(),
       brother_name,
       brother_info: String(b.brother_info || '').trim(),
+      brother_photo: String(b.brother_photo || '').trim(),
       sister_id: String(b.sister_id || '').trim(),
       sister_name,
       sister_info: String(b.sister_info || '').trim(),
+      sister_photo: String(b.sister_photo || '').trim(),
       status: String(b.status || '-').trim(),
       memo: String(b.memo || '').trim(),
       created_at: new Date().toISOString()
