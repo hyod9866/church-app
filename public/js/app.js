@@ -2334,6 +2334,13 @@ function updateSermonTagActiveState(tagVal) {
 function initSermonTags() {
     const tagsContainer = document.getElementById('sermonTagsList');
     if (!tagsContainer) return;
+    const SERMON_TAG_DEFAULT_TIMES = {
+        '청년회토요교제': { start: '19:00', end: '21:30' },
+        '교회학교공과': { start: '11:00', end: '11:45' },
+        '시설부': { start: '09:25', end: '10:00' },
+        '새신자말씀': { start: '14:00', end: '15:00' },
+        '새신자부봉사자말씀': { start: '15:00', end: '16:30' }
+    };
     
     tagsContainer.addEventListener('click', (e) => {
         const btn = e.target.closest('.sermon-tag');
@@ -2353,6 +2360,20 @@ function initSermonTags() {
         } else {
             if (directTagField) directTagField.classList.add('hidden');
             updateSermonTagActiveState(val);
+            const preset = SERMON_TAG_DEFAULT_TIMES[val];
+            if (preset) {
+                const stEl = document.getElementById('meetingStartTime');
+                const etEl = document.getElementById('meetingEndTime');
+                const allDayEl = document.getElementById('isAllDayEvent');
+                if (allDayEl && allDayEl.checked) {
+                    allDayEl.checked = false;
+                    allDayEl.dispatchEvent(new Event('change'));
+                }
+                if (!currentMeetingId || (stEl && !stEl.value && etEl && !etEl.value)) {
+                    if (stEl) stEl.value = preset.start;
+                    if (etEl) etEl.value = preset.end;
+                }
+            }
         }
     });
 }
