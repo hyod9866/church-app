@@ -399,6 +399,76 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('clearSisterManualPhoto')?.addEventListener('click', () => setManualHistoryPhoto('S', ''));
 
+    // 클립보드 이미지 읽기 헬퍼 (버튼 클릭용 + Ctrl+V 붙여넣기용)
+    async function readClipboardImageFile() {
+        if (!navigator.clipboard || !navigator.clipboard.read) {
+            alert('이 브라우저에서는 버튼 읽기가 제한됩니다. 창이 열린 상태에서 Ctrl+V(또는 Cmd+V)를 눌러 붙여넣기 해 주세요.');
+            return null;
+        }
+        try {
+            const items = await navigator.clipboard.read();
+            for (const item of items) {
+                const imgType = (item.types || []).find(t => t.startsWith('image/'));
+                if (imgType) {
+                    const blob = await item.getType(imgType);
+                    return blob;
+                }
+            }
+            alert('클립보드에 복사된 이미지가 없습니다. 화면 캡처(Win+Shift+S) 후 다시 시도해 주세요.');
+        } catch (err) {
+            alert('클립보드 접근 권한이 필요하거나 지원되지 않습니다. Ctrl+V(또는 Cmd+V)로 바로 붙여넣기 해 주세요.');
+        }
+        return null;
+    }
+
+    document.getElementById('pasteYouthPhotoBtn')?.addEventListener('click', async () => {
+        const blob = await readClipboardImageFile();
+        if (blob) setYouthModalPhoto(await compressImageToDataUrl(blob, 600));
+    });
+    document.getElementById('pasteBrotherManualPhoto')?.addEventListener('click', async () => {
+        const blob = await readClipboardImageFile();
+        if (blob) setManualHistoryPhoto('B', await compressImageToDataUrl(blob, 600));
+    });
+    document.getElementById('pasteSisterManualPhoto')?.addEventListener('click', async () => {
+        const blob = await readClipboardImageFile();
+        if (blob) setManualHistoryPhoto('S', await compressImageToDataUrl(blob, 600));
+    });
+
+    // 모달이 열려 있을 때 Ctrl+V / Cmd+V 로 이미지 바로 붙여넣기
+    document.addEventListener('paste', async (e) => {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        let imageFile = null;
+        for (const item of items) {
+            if (item.type && item.type.startsWith('image/')) {
+                imageFile = item.getAsFile();
+                break;
+            }
+        }
+        if (!imageFile) return;
+
+        if (!historyModal.classList.contains('hidden')) {
+            const bOpen = !document.getElementById('historyBrotherManualWrap')?.classList.contains('hidden');
+            const sOpen = !document.getElementById('historySisterManualWrap')?.classList.contains('hidden');
+            if (!bOpen && !sOpen) return;
+            e.preventDefault();
+            const dataUrl = await compressImageToDataUrl(imageFile, 600);
+            const activeEl = document.activeElement;
+            if (sOpen && (!bOpen || document.getElementById('historySisterManualWrap')?.contains(activeEl) || activeEl?.id === 'historySisterSelect')) {
+                setManualHistoryPhoto('S', dataUrl);
+            } else if (bOpen) {
+                setManualHistoryPhoto('B', dataUrl);
+            }
+            return;
+        }
+
+        if (!youthModal.classList.contains('hidden')) {
+            e.preventDefault();
+            const dataUrl = await compressImageToDataUrl(imageFile, 600);
+            setYouthModalPhoto(dataUrl);
+        }
+    });
+
     if (youthForm) {
         youthForm.addEventListener('submit', async (e) => {
             e.preventDefault();
