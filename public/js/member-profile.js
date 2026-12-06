@@ -43,9 +43,9 @@ function sortFamilyRelations(relationsArray) {
 
 function getDC(d) {
     if (!d || d === '-') return 'bg-gray-100 text-gray-400 border-gray-200';
-    if (d.includes('581')) return 'bg-blue-100 text-blue-800 border-blue-200';
-    if (d.includes('582')) return 'bg-green-100 text-green-800 border-green-200';
-    if (d.includes('583')) return 'bg-purple-100 text-purple-800 border-purple-200';
+    if (d.includes('741') || d.includes('581')) return 'bg-blue-100 text-blue-800 border-blue-200';
+    if (d.includes('742') || d.includes('582')) return 'bg-green-100 text-green-800 border-green-200';
+    if (d.includes('743') || d.includes('583')) return 'bg-purple-100 text-purple-800 border-purple-200';
     return 'bg-amber-100 text-amber-800 border-amber-200';
 }
 

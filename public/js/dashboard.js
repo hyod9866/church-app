@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const globalChurchSelect = document.getElementById('globalChurchSelect');
     const globalParishSelect = document.getElementById('globalParishSelect');
 
-    let loadedDistricts = ['581', '582', '583']; // Default fallback districts
+    let loadedDistricts = ['741', '742', '743']; // Default fallback districts
     let currentChurchName = '서울중앙교회';
     let currentParishName = '부곡교구';
 
@@ -26,9 +26,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function getDistrictColorClass(d) {
         if (!d) return 'text-gray-400';
-        if (d.includes('581')) return 'text-blue-600';
-        if (d.includes('582')) return 'text-red-600';
-        if (d.includes('583')) return 'text-green-600';
+        if (d.includes('741') || d.includes('581')) return 'text-blue-600';
+        if (d.includes('742') || d.includes('582')) return 'text-red-600';
+        if (d.includes('743') || d.includes('583')) return 'text-green-600';
         return 'text-amber-600';
     }
 
@@ -438,7 +438,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function updateDistrictFilters() {
         const parishId = globalParishSelect.value;
         if (!parishId) {
-            loadedDistricts = ['581', '582', '583']; // Fallback
+            loadedDistricts = ['741', '742', '743']; // Fallback
             updateSidebarDistrictFilter();
             return;
         }
@@ -459,7 +459,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         } catch (e) {
             console.error('Error loading districts:', e);
-            loadedDistricts = ['581', '582', '583'];
+            loadedDistricts = ['741', '742', '743'];
             updateSidebarDistrictFilter();
         }
     }

@@ -866,13 +866,34 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function updateDistrictFilterState() {
+    async function updateDistrictFilterState() {
+        const parishId = filterParish ? filterParish.value : '';
         const parishName = getSelectedParishName();
-        if (parishName !== '부곡교구' && parishName !== '전체') {
-            filterDistrict.value = '전체';
-            filterDistrict.disabled = true;
-            filterDistrict.classList.add('bg-gray-100', 'text-gray-400');
-        } else {
+        const prevVal = filterDistrict ? filterDistrict.value : '전체';
+        if (!filterDistrict) return;
+
+        if (!parishId || parishId === '전체' || parishName === '전체') {
+            filterDistrict.innerHTML = `<option value="전체">모든 구역</option><option value="741구역">741구역</option><option value="742구역">742구역</option><option value="743구역">743구역</option>`;
+            filterDistrict.value = [...filterDistrict.options].some(o => o.value === prevVal) ? prevVal : '전체';
+            filterDistrict.disabled = false;
+            filterDistrict.classList.remove('bg-gray-100', 'text-gray-400');
+            return;
+        }
+
+        try {
+            const dists = await fetchDistricts(parishId);
+            if (Array.isArray(dists) && dists.length > 0) {
+                filterDistrict.innerHTML = `<option value="전체">모든 구역</option>` + dists.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+                filterDistrict.value = [...filterDistrict.options].some(o => o.value === prevVal) ? prevVal : '전체';
+                filterDistrict.disabled = false;
+                filterDistrict.classList.remove('bg-gray-100', 'text-gray-400');
+            } else {
+                filterDistrict.innerHTML = `<option value="전체">모든 구역</option>`;
+                filterDistrict.value = '전체';
+                filterDistrict.disabled = true;
+                filterDistrict.classList.add('bg-gray-100', 'text-gray-400');
+            }
+        } catch (e) {
             filterDistrict.disabled = false;
             filterDistrict.classList.remove('bg-gray-100', 'text-gray-400');
         }
@@ -1293,8 +1314,8 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    initHeaderSelectors().then(() => {
-        updateDistrictFilterState();
+    initHeaderSelectors().then(async () => {
+        await updateDistrictFilterState();
         loadData().then(() => {
             // URL 파라미터 체크 및 모달 자동 오픈
             const urlParams = new URLSearchParams(window.location.search);

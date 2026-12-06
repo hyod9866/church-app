@@ -667,7 +667,20 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    if (districtFilter) districtFilter.addEventListener('change', applyFilters);
+    if (districtFilter) {
+        fetch('/api/users/default-profile').then(r => r.ok ? r.json() : null).then(prof => {
+            if (prof && Array.isArray(prof.districts) && prof.districts.length > 0) {
+                const prev = districtFilter.value;
+                districtFilter.innerHTML = `<option value="전체">전체 구역</option>` + prof.districts.map(d => {
+                    const num = String(d).replace(/[^0-9]/g, '');
+                    const label = String(d).endsWith('구역') ? d : `${d}구역`;
+                    return `<option value="${num}">${label}</option>`;
+                }).join('');
+                if ([...districtFilter.options].some(o => o.value === prev)) districtFilter.value = prev;
+            }
+        }).catch(() => {});
+        districtFilter.addEventListener('change', applyFilters);
+    }
     if (sortOption) sortOption.addEventListener('change', applyFilters);
     const searchInput = document.getElementById('searchInput');
     if (searchInput) searchInput.addEventListener('input', applyFilters);

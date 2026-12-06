@@ -1245,7 +1245,7 @@ function isMandatoryMeeting(member, meeting, leaderProfile, memberRecords) {
   if (mType.includes('교구전체모임')) return true;
   if (mType.includes('교구형제모임')) return effMember.bs === 'B' && effMember.category === '봉사회';
   if (mType.includes('전체조모임')) return isGroupEligibleSister;
-  if (mType.includes('교구임원모임')) return hasPositionAsOf(memberRecords, meeting.date);
+  if (mType.includes('교구임원모임')) return (effMember.position || '').trim().length > 0;
   if (mType.includes('청년') && effMember.category === '청년회' && effMember.id !== 270) return true;
 
   return false;
@@ -3050,7 +3050,7 @@ app.get('/api/meetings', async (req, res) => {
     // (Vercel↔Supabase 리전이 멀리 떨어져 있을 때 이 직렬 대기가 응답 지연의 대부분을 차지했다).
     // Promise.all로 동시에 요청해 전체 응답 시간을 "가장 느린 조회 하나"에 가깝게 줄인다.
     // 가져오는 시점만 병렬로 바뀔 뿐, 계산 결과·순서는 기존과 완전히 동일하다.
-    const [meetings, presentAttendance, members] = await Promise.all([
+    const [meetings, presentAttendance, members, orgHistoryRecords] = await Promise.all([
       fetchAllRows((from, to) =>
         supabase
           .from('meetings')
@@ -3065,7 +3065,7 @@ app.get('/api/meetings', async (req, res) => {
       fetchAllRows((from, to) =>
         supabase
           .from('attendance')
-          .select('meeting_id, testimony_snapshot, district_snapshot, member_id, is_present, members(district)')
+          .select('meeting_id, testimony_snapshot, district_snapshot, member_id, is_present, members(id, church, parish, district, category, status)')
           .eq('is_present', 1)
           .range(from, to)
       ),
@@ -3080,8 +3080,23 @@ app.get('/api/meetings', async (req, res) => {
           .neq('status', 'inactive')
           .neq('name', ANONYMOUS_COUNSELING_NAME)  // 익명 상담 기록용 행 제외(성도 아님)
           .range(from, to)
+      ),
+      fetchAllRows((from, to) =>
+        supabase
+          .from('member_records')
+          .select('id, member_id, date, status, remark')
+          .in('status', ['INITIAL_SNAPSHOT', 'DISTRICT', 'CHURCH_IN', 'CHURCH_MOVE', 'PARISH_MOVE'])
+          .range(from, to)
       )
     ]);
+
+    const meetingDateById = {};
+    (meetings || []).forEach(m => { meetingDateById[m.id] = m.date; });
+    const orgRecordsByMember = {};
+    (orgHistoryRecords || []).forEach(r => {
+      if (!orgRecordsByMember[r.member_id]) orgRecordsByMember[r.member_id] = [];
+      orgRecordsByMember[r.member_id].push(r);
+    });
 
     const countMap = {};
     const testimonyCountMap = {};
@@ -3098,16 +3113,24 @@ app.get('/api/meetings', async (req, res) => {
         }
 
         let dist = a.district_snapshot ? a.district_snapshot.trim() : null;
-        if (!dist && a.members && a.members.district) {
-          dist = a.members.district.trim();
+        if (!dist) {
+          const mDate = meetingDateById[a.meeting_id];
+          const mRecs = orgRecordsByMember[a.member_id] || [];
+          if (mDate && mRecs.length > 0 && a.members) {
+            dist = (resolveMemberProfileAsOf(a.members, mRecs, mDate).district || '').trim();
+          } else if (a.members && a.members.district) {
+            dist = a.members.district.trim();
+          }
         }
-        if (dist) {
+        if (dist === '미배정' || dist === '구역정보없음' || dist === '미지정') {
+          dist = '미배정';
+        } else if (dist) {
           dist = dist.replace('구역', '').trim();
           if (dist) {
             dist = dist + '구역';
           }
         }
-        if (!dist) dist = '미지정';
+        if (!dist) dist = '미배정';
         
         if (!districtCountMap[a.meeting_id]) {
           districtCountMap[a.meeting_id] = {};
@@ -3356,11 +3379,7 @@ app.get('/api/meetings/targets', async (req, res) => {
       } else if (typeStr.includes('구역모임')) {
         included = targetDistNum ? (effDistNum === targetDistNum) : (effDistNum.length > 0);
       } else if (typeStr === '교구임원모임') {
-        const posRecs = mRecs.filter(r => r.status === 'POSITION' || r.status === 'POSITION_DISMISS');
-        const hasPos = posRecs.length > 0
-          ? hasPositionAsOf(posRecs, targetDate)
-          : ((eff.position || '').trim().length > 0);
-        included = hasPos;
+        included = (eff.position || '').trim().length > 0;
       } else if (typeStr.includes('형제모임')) {
         if (eff.category === '봉사회' && eff.bs !== 'S') {
           included = true;
@@ -6635,10 +6654,10 @@ const ASSISTANT_TOOL_DECLARATIONS = [
                     items: {
                         type: 'OBJECT',
                         properties: {
-                            title: { type: 'STRING', description: '모임 명칭 (예: "581조모임", "582구역모임", "교구전체모임", "기도모임")' },
+                            title: { type: 'STRING', description: '모임 명칭 (예: "741조모임", "742구역모임", "교구전체모임", "기도모임")' },
                             date: { type: 'STRING', description: '시작 날짜 (YYYY-MM-DD)' },
                             end_date: { type: 'STRING', description: '종료 날짜 (YYYY-MM-DD, 당일이면 생략 가능)' },
-                            type: { type: 'STRING', description: '표준 모임 구분: "581구역모임", "581조모임", "교구전체모임", "교구형제모임", "전체조모임", "교구청년모임", "교구임원모임", "심방", "상담", "설교", "외부설교", "교회행사", "기타" 중 선택 (번호+모임명은 띄어쓰기 없이 붙임)' },
+                            type: { type: 'STRING', description: '표준 모임 구분: "741구역모임", "741조모임", "교구전체모임", "교구형제모임", "전체조모임", "교구청년모임", "교구임원모임", "심방", "상담", "설교", "외부설교", "교회행사", "기타" 중 선택 (번호+모임명은 띄어쓰기 없이 붙임)' },
                             start_time: { type: 'STRING', description: '시작 시간 HH:MM (24시간 형식, 미정이면 빈 문자열)' },
                             end_time: { type: 'STRING', description: '종료 시간 HH:MM (미정이면 빈 문자열)' },
                             sermon_title: { type: 'STRING', description: '설교 제목 (있는 경우만)' },
@@ -6727,7 +6746,7 @@ const ASSISTANT_TOOL_DECLARATIONS = [
             type: 'OBJECT',
             properties: {
                 meeting_count: { type: 'INTEGER', description: '기준이 될 최근 모임 횟수 (기본 4)' },
-                district: { type: 'STRING', description: '특정 구역 필터 (예: "581", 선택)' }
+                district: { type: 'STRING', description: '특정 구역 필터 (예: "741", 선택)' }
             }
         }
     },
@@ -6738,7 +6757,7 @@ const ASSISTANT_TOOL_DECLARATIONS = [
             type: 'OBJECT',
             properties: {
                 query: { type: 'STRING', description: '성도 이름 또는 직분/비고 검색어 (선택)' },
-                district: { type: 'STRING', description: '구역 번호 또는 구역명 (예: "581", "581구역", 선택)' },
+                district: { type: 'STRING', description: '구역 번호 또는 구역명 (예: "741", "741구역", 선택)' },
                 category: { type: 'STRING', description: '회 구분 (어머니회, 은장회, 청년회, 봉사회 등, 선택)' }
             }
         }
@@ -6785,7 +6804,7 @@ const ASSISTANT_TOOL_DECLARATIONS = [
                             },
                             remark: {
                                 type: 'STRING',
-                                description: '세부 내용. DISTRICT: "581구역"/"582구역"/"미배정", PARISH_MOVE: "송정교구" 또는 "송정교구 > 101구역", CHURCH_MOVE: "서울중앙교회 > 송정교구" 또는 타교회명, POSITION/POSITION_DISMISS: "집사", "구역장, 조장" 등, FELLOWSHIP: "안나옴" 또는 "나옴"'
+                                description: '세부 내용. DISTRICT: "741구역"/"742구역"/"미배정", PARISH_MOVE: "송정교구" 또는 "송정교구 > 101구역", CHURCH_MOVE: "서울중앙교회 > 송정교구" 또는 타교회명, POSITION/POSITION_DISMISS: "집사", "구역장, 조장" 등, FELLOWSHIP: "안나옴" 또는 "나옴"'
                             },
                             skip_if_duplicate: { type: 'BOOLEAN', description: '같은 성도·날짜·구분·내용이 이미 있으면 건너뛸지 여부 (기본 true)' }
                         },
@@ -7668,7 +7687,7 @@ app.post('/api/ai/assistant', express.json(), async (req, res) => {
 1. 구역별 모임(띄어쓰기 없이 붙여서 저장): ${managedDistricts.map(d => `"${d}구역모임"`).join(', ')}, ${managedDistricts.map(d => `"${d}조모임"`).join(', ')}
 2. 교구·전체 모임: "교구전체모임", "교구형제모임", "전체조모임", "교구청년모임", "교구임원모임"
 3. 기타 구분: "심방", "상담", "설교"(내부설교), "외부설교", "교회행사", "기타"
-※ 주의: 사용자가 "581조 모임", "582 구역 모임"처럼 띄어 써도 type은 반드시 공백 없는 표준명("581조모임", "582구역모임")으로 지정하세요. title도 특별한 이름이 없으면 표준명과 동일하게 맞추면 깔끔합니다.
+※ 주의: 사용자가 "741조 모임", "742 구역 모임"처럼 띄어 써도 type은 반드시 공백 없는 표준명("741조모임", "742구역모임")으로 지정하세요. title도 특별한 이름이 없으면 표준명과 동일하게 맞추면 깔끔합니다. (부곡교구 구역번호는 2026-11-30까지 581~583구역이었고 2026-12-01부터 741~743구역으로 개편되었습니다.)
 
 [최근 등록된 모임 참고 (시간·명칭 패턴 파악용)]:
 ${(recentMeetings || []).map(m => `- [ID:${m.id}] ${m.date} | ${m.title} (구분:${m.type}${m.start_time ? ', ' + m.start_time + (m.end_time ? '~' + m.end_time : '') : ''})${m.sermon_title ? ' | 설교:' + m.sermon_title : ''}`).join('\n') || '(없음)'}
@@ -7686,7 +7705,7 @@ ${(recentMeetings || []).map(m => `- [ID:${m.id}] ${m.date} | ${m.title} (구분
    - **"OO 가정/가족 전부" 변경 요청**이면 \`get_member_details\`로 확인된 가족 구성원 전원의 \`member_id\`를 \`add_member_records\`의 \`records\` 배열에 담아 **한 번에 일괄 등록**하세요.
    - **대량 구역변경/직분변경**(예: 5명, 10명, 20명)도 각 성도의 \`member_id\`를 모두 조회한 뒤 \`add_member_records\` 한 번의 호출로 일괄 처리하세요.
    - 이력 \`status\` 및 \`remark\` 표준:
-     * 구역변경: \`status: "DISTRICT"\`, \`remark: "581구역"\` / \`"582구역"\` / \`"583구역"\` / \`"미배정"\`
+     * 구역변경: \`status: "DISTRICT"\`, \`remark: "741구역"\` / \`"742구역"\` / \`"743구역"\` / \`"미배정"\`
      * 교구이동: \`status: "PARISH_MOVE"\`, \`remark: "송정교구"\` (또는 새 구역까지 알면 \`"송정교구 > 101구역"\`)
      * 교회이동: \`status: "CHURCH_MOVE"\`, \`remark: "서울중앙교회 > 송정교구"\` 또는 타교회명
      * 직분임명/면직: \`status: "POSITION"\` / \`"POSITION_DISMISS"\`, 표준 직분 예시: 교구장, 집사, 구역장, 조장, 구역총무, 조총무, 교구총무, 교구자매총무, 교구청년회장, 교구청년임원, 교구체육부장, 교구체육총무 (여러 개는 쉼표로 구분)

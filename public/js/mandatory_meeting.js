@@ -23,8 +23,24 @@
 // 특정 날짜(asOfDate) 시점의 성도 소속/직분/활동상태를 member_records 이력으로 재구성 (server.js와 동일 규칙)
 window.resolveMemberProfileAsOf = function (member, records, asOfDate) {
     if (!records || records.length === 0) return member;
+    const parseListPreserving = (val) => {
+        if (!val || val === '없음') return [];
+        return String(val).split(',').map(s => s.trim()).filter(Boolean);
+    };
+    const STATUS_REPLAY_ORDER = {
+        CHURCH_IN: 1, CHURCH_MOVE: 1,
+        PARISH_MOVE: 2,
+        DISTRICT: 3,
+        CATEGORY: 4,
+        POSITION: 5, POSITION_DISMISS: 6,
+        SERVICE: 7, SERVICE_DISMISS: 8,
+        FELLOWSHIP: 9
+    };
     const sortedRecords = [...records].sort((a, b) => {
         if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+        const pa = STATUS_REPLAY_ORDER[a.status] || 50;
+        const pb = STATUS_REPLAY_ORDER[b.status] || 50;
+        if (pa !== pb) return pa - pb;
         return (a.id || 0) - (b.id || 0);
     });
 
@@ -47,12 +63,37 @@ window.resolveMemberProfileAsOf = function (member, records, asOfDate) {
         (!rec.date || rec.date <= cutoff)
     );
 
+    const activePosRecords = activeRecords.filter(rec => rec.status === 'POSITION' || rec.status === 'POSITION_DISMISS');
+    const activeSvcRecords = activeRecords.filter(rec => rec.status === 'SERVICE' || rec.status === 'SERVICE_DISMISS');
+
+    let currentPosition;
+    if (initData && initData.position !== undefined) {
+        currentPosition = parseListPreserving(initData.position);
+    } else if (activePosRecords.length === 0 || activePosRecords[0].status === 'POSITION_DISMISS') {
+        currentPosition = parseListPreserving(member.position);
+    } else {
+        currentPosition = [];
+    }
+
+    let currentService;
+    if (initData && initData.church_service !== undefined) {
+        currentService = parseListPreserving(initData.church_service);
+    } else if (activeSvcRecords.length === 0 || activeSvcRecords[0].status === 'SERVICE_DISMISS') {
+        currentService = parseListPreserving(member.church_service);
+    } else {
+        currentService = [];
+    }
+
     activeRecords.forEach(rec => {
         const remark = (rec.remark || '').trim();
         if (rec.status === 'DISTRICT') {
             currentDistrict = remark || '미배정';
         } else if (rec.status === 'CATEGORY') {
-            if (remark) currentCategory = remark;
+            if (remark) {
+                const arrowTarget = remark.split(/->|→/).pop().trim();
+                const catMatch = arrowTarget.match(/(봉사회|어머니회|청년회|은장회)/);
+                currentCategory = catMatch ? catMatch[1] : arrowTarget;
+            }
         } else if (rec.status === 'CHURCH_IN') {
             const parts = remark.split(' > ').map(s => s.trim());
             if (parts[0]) currentChurch = parts[0];
@@ -73,9 +114,29 @@ window.resolveMemberProfileAsOf = function (member, records, asOfDate) {
                 currentStatus = 'active';
             }
         } else if (rec.status === 'PARISH_MOVE') {
-            const parts = remark.split(' > ').map(s => s.trim());
-            if (parts[0]) currentParish = parts[0];
-            currentDistrict = parts[1] || '미배정';
+            const parts = remark.split(' > ').map(s => s.trim()).filter(Boolean);
+            if (parts[0] && parts[0].endsWith('교회')) {
+                currentChurch = parts[0];
+                if (parts[1]) currentParish = parts[1];
+                currentDistrict = parts[2] || '미배정';
+            } else {
+                if (parts[0]) currentParish = parts[0];
+                currentDistrict = parts[1] || '미배정';
+            }
+        } else if (rec.status === 'POSITION') {
+            const newPos = remark.split(',').map(p => p.trim()).filter(p => p);
+            currentPosition = Array.from(new Set([...currentPosition, ...newPos]));
+        } else if (rec.status === 'POSITION_DISMISS') {
+            const cleanedRemark = remark.replace(/\[면직\]\s*|^면직[:\s]*|\s*면직$/g, '');
+            const removePos = cleanedRemark.split(',').map(p => p.trim()).filter(p => p);
+            currentPosition = currentPosition.filter(p => !removePos.includes(p));
+        } else if (rec.status === 'SERVICE') {
+            const newSvc = remark.split(',').map(s => s.trim()).filter(s => s);
+            currentService = Array.from(new Set([...currentService, ...newSvc]));
+        } else if (rec.status === 'SERVICE_DISMISS') {
+            const cleanedRemark = remark.replace(/\[면직\]\s*|^면직[:\s]*|\s*면직$/g, '');
+            const removeSvc = cleanedRemark.split(',').map(s => s.trim()).filter(s => s);
+            currentService = currentService.filter(s => !removeSvc.includes(s));
         } else if (rec.status === 'FELLOWSHIP') {
             if (remark.includes('안나옴')) currentStatus = 'inactive';
             else if (remark.includes('나옴')) currentStatus = 'active';
@@ -88,6 +149,8 @@ window.resolveMemberProfileAsOf = function (member, records, asOfDate) {
         parish: currentParish,
         district: currentDistrict,
         category: currentCategory,
+        position: currentPosition.join(', '),
+        church_service: currentService.length ? currentService.join(', ') : '없음',
         status: currentStatus
     };
 };
@@ -154,7 +217,7 @@ window.isMandatoryMeeting = function (member, meeting, leaderProfile, memberReco
     if (mType.includes('교구전체모임')) return true;
     if (mType.includes('교구형제모임')) return effMember.bs === 'B' && effMember.category === '봉사회';
     if (mType.includes('전체조모임')) return isGroupEligibleSister;
-    if (mType.includes('교구임원모임')) return window.hasPositionAsOf(memberRecords, meeting.date);
+    if (mType.includes('교구임원모임')) return (effMember.position || '').trim().length > 0;
     // id=270: 청년모임 참석률이 낮아 의도적으로 제외된 케이스로 확인됨 (2026-07-05 사용자 확인, 유지)
     if (mType.includes('청년') && effMember.category === '청년회' && effMember.id !== 270) return true;
 
