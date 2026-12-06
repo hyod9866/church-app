@@ -330,12 +330,22 @@ document.addEventListener('DOMContentLoaded', () => {
     function populateYouthSelect(selectId, list, selectedId) {
         const sel = document.getElementById(selectId);
         if (!sel) return;
-        sel.innerHTML = `<option value="">선택하세요</option>` + list.map(y => {
+        sel.innerHTML = `<option value="">선택하세요</option><option value="__manual__">+ 직접 입력 (DB 미등록)</option>` + list.map(y => {
             const label = `${y.name} (${getAgeLabel(y.birth_year) || '나이?'} · ${getAffilLabel(y)})`;
             return `<option value="${esc(y.id)}">${esc(label)}</option>`;
         }).join('');
-        if (selectedId) sel.value = selectedId;
+        sel.value = selectedId || '';
     }
+
+    function syncManualPairInputs() {
+        const bVal = document.getElementById('historyBrotherSelect')?.value;
+        const sVal = document.getElementById('historySisterSelect')?.value;
+        document.getElementById('historyBrotherManualWrap')?.classList.toggle('hidden', bVal !== '__manual__');
+        document.getElementById('historySisterManualWrap')?.classList.toggle('hidden', sVal !== '__manual__');
+    }
+
+    document.getElementById('historyBrotherSelect')?.addEventListener('change', syncManualPairInputs);
+    document.getElementById('historySisterSelect')?.addEventListener('change', syncManualPairInputs);
 
     function openHistoryModal(existingHist = null, preselectYouth = null) {
         const isEdit = !!existingHist;
@@ -353,6 +363,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const sisters = allYouth.filter(y => y.bs === 'S');
             populateYouthSelect('historyBrotherSelect', brothers, preselectYouth?.bs === 'B' ? preselectYouth.id : '');
             populateYouthSelect('historySisterSelect', sisters, preselectYouth?.bs === 'S' ? preselectYouth.id : '');
+            ['historyBrotherManualName', 'historyBrotherManualInfo', 'historySisterManualName', 'historySisterManualInfo'].forEach(id => {
+                const inp = document.getElementById(id);
+                if (inp) inp.value = '';
+            });
+            syncManualPairInputs();
         }
         historyModal.classList.remove('hidden');
     }
@@ -375,9 +390,24 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
                 const bId = document.getElementById('historyBrotherSelect').value;
                 const sId = document.getElementById('historySisterSelect').value;
-                const bObj = allYouth.find(y => y.id === bId);
-                const sObj = allYouth.find(y => y.id === sId);
-                if (!bObj || !sObj) return alert('형제와 자매를 모두 선택해 주세요.');
+                const bObj = bId && bId !== '__manual__' ? allYouth.find(y => y.id === bId) : null;
+                const sObj = sId && sId !== '__manual__' ? allYouth.find(y => y.id === sId) : null;
+
+                const brother_name = bId === '__manual__'
+                    ? (document.getElementById('historyBrotherManualName')?.value || '').trim()
+                    : (bObj?.name || '');
+                const brother_info = bId === '__manual__'
+                    ? (document.getElementById('historyBrotherManualInfo')?.value || '').trim()
+                    : (bObj ? `${getAffilLabel(bObj)}${bObj.birth_year ? ' · ' + String(bObj.birth_year).slice(-2) + '년' : ''}` : '');
+
+                const sister_name = sId === '__manual__'
+                    ? (document.getElementById('historySisterManualName')?.value || '').trim()
+                    : (sObj?.name || '');
+                const sister_info = sId === '__manual__'
+                    ? (document.getElementById('historySisterManualInfo')?.value || '').trim()
+                    : (sObj ? `${getAffilLabel(sObj)}${sObj.birth_year ? ' · ' + String(sObj.birth_year).slice(-2) + '년' : ''}` : '');
+
+                if (!brother_name || !sister_name) return alert('형제와 자매를 모두 선택하거나 이름을 입력해 주세요.');
                 const res = await fetch('/api/etc/history', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -385,12 +415,12 @@ document.addEventListener('DOMContentLoaded', () => {
                         date,
                         status,
                         memo,
-                        brother_id: bObj.id,
-                        brother_name: bObj.name,
-                        brother_info: `${getAffilLabel(bObj)}${bObj.birth_year ? ' · ' + String(bObj.birth_year).slice(-2) + '년' : ''}`,
-                        sister_id: sObj.id,
-                        sister_name: sObj.name,
-                        sister_info: `${getAffilLabel(sObj)}${sObj.birth_year ? ' · ' + String(sObj.birth_year).slice(-2) + '년' : ''}`
+                        brother_id: bObj ? bObj.id : '',
+                        brother_name,
+                        brother_info,
+                        sister_id: sObj ? sObj.id : '',
+                        sister_name,
+                        sister_info
                     })
                 });
                 if (!res.ok) return alert('등록에 실패했습니다.');

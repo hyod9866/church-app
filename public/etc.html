@@ -227,13 +227,21 @@
                     </div>
                 </div>
                 <div id="historyPairSelectors" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
+                    <div class="space-y-1.5">
                         <label class="block text-[10px] font-black text-blue-600 dark:text-blue-400 uppercase mb-1">형제 *</label>
                         <select id="historyBrotherSelect" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs md:text-sm font-bold bg-white dark:bg-slate-800"></select>
+                        <div id="historyBrotherManualWrap" class="hidden space-y-1.5 pt-1">
+                            <input id="historyBrotherManualName" type="text" placeholder="형제 이름 *" class="w-full border border-blue-200 dark:border-blue-800 rounded-xl px-3 py-1.5 text-xs font-bold bg-blue-50/40 dark:bg-slate-800">
+                            <input id="historyBrotherManualInfo" type="text" placeholder="소속/나이 (예: 타교회 · 96년)" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-medium bg-white dark:bg-slate-800">
+                        </div>
                     </div>
-                    <div>
+                    <div class="space-y-1.5">
                         <label class="block text-[10px] font-black text-rose-600 dark:text-rose-400 uppercase mb-1">자매 *</label>
                         <select id="historySisterSelect" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs md:text-sm font-bold bg-white dark:bg-slate-800"></select>
+                        <div id="historySisterManualWrap" class="hidden space-y-1.5 pt-1">
+                            <input id="historySisterManualName" type="text" placeholder="자매 이름 *" class="w-full border border-rose-200 dark:border-rose-800 rounded-xl px-3 py-1.5 text-xs font-bold bg-rose-50/40 dark:bg-slate-800">
+                            <input id="historySisterManualInfo" type="text" placeholder="소속/나이 (예: 타교회 · 98년)" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs font-medium bg-white dark:bg-slate-800">
+                        </div>
                     </div>
                 </div>
                 <div>
@@ -250,6 +258,6 @@
 
     <script src="/js/theme.js?v=final-theme-fix-10"></script>
     <script src="/js/guest-banner.js?v=20261206-1"></script>
-    <script src="/js/etc.js?v=20261206-3"></script>
+    <script src="/js/etc.js?v=20261206-4"></script>
 </body>
 </html>
