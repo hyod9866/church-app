@@ -91,7 +91,7 @@
                     <h2 class="text-sm font-black text-blue-800 dark:text-blue-300 flex items-center gap-2">👨 형제 명단</h2>
                     <span id="brothersColCount" class="text-[11px] font-black text-blue-600 dark:text-blue-400">0명</span>
                 </div>
-                <div id="brothersList" class="p-2.5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2"></div>
+                <div id="brothersList" class="p-2 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-1.5"></div>
             </div>
 
             <!-- Sisters Section -->
@@ -100,7 +100,7 @@
                     <h2 class="text-sm font-black text-rose-800 dark:text-rose-300 flex items-center gap-2">👩 자매 명단</h2>
                     <span id="sistersColCount" class="text-[11px] font-black text-rose-600 dark:text-rose-400">0명</span>
                 </div>
-                <div id="sistersList" class="p-2.5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2"></div>
+                <div id="sistersList" class="p-2 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-1.5"></div>
             </div>
         </section>
 
@@ -156,7 +156,11 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">봉사부서</label>
+                        <input id="youthChurchService" type="text" placeholder="예: 찬양대, 문서선교부" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold bg-white dark:bg-slate-800">
+                    </div>
                     <div>
                         <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">직업 / 전공</label>
                         <input id="youthJob" type="text" placeholder="예: 간호사, 개발자" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold bg-white dark:bg-slate-800">
@@ -303,6 +307,6 @@
 
     <script src="/js/theme.js?v=final-theme-fix-10"></script>
     <script src="/js/guest-banner.js?v=20261206-1"></script>
-    <script src="/js/etc.js?v=20261206-9"></script>
+    <script src="/js/etc.js?v=20261206-11"></script>
 </body>
 </html>

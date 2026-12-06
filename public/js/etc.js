@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (sourceFilter === 'external' && y.source !== 'external') return false;
             if (sourceFilter === 'has_history' && myHist.length === 0) return false;
             if (q) {
-                const hay = `${y.name} ${y.church} ${y.parish} ${y.district} ${y.job} ${y.region} ${y.memo} ${myHist.map(h => `${h.brother_name} ${h.sister_name} ${h.memo}`).join(' ')}`.toLowerCase();
+                const hay = `${y.name} ${y.church} ${y.parish} ${y.district} ${y.church_service} ${y.job} ${y.region} ${y.memo} ${myHist.map(h => `${h.brother_name} ${h.sister_name} ${h.memo}`).join(' ')}`.toLowerCase();
                 if (!hay.includes(q)) return false;
             }
             return true;
@@ -166,24 +166,24 @@ document.addEventListener('DOMContentLoaded', () => {
             const myHist = getHistoryForYouth(y);
             const latest = myHist[0];
             const partnerName = latest ? (y.bs === 'B' ? latest.sister_name : latest.brother_name) : '';
-            const details = [y.job, y.region, y.salvation_year ? `구원 ${y.salvation_year}` : '', y.height ? `${y.height}cm` : ''].filter(Boolean).join(' · ');
+            const details = [y.church_service, y.job, y.region, y.salvation_year ? `구원 ${y.salvation_year}` : ''].filter(Boolean).join(' · ');
 
             return `
-                <div class="etc-youth-card p-2.5 rounded-xl border ${y.excluded ? 'opacity-60 border-dashed' : 'border-slate-200/80 dark:border-slate-800'} bg-slate-50/60 dark:bg-[#0B0F19]/40 hover:border-blue-400/60 transition flex flex-col justify-between gap-2" data-id="${esc(y.id)}">
-                    <div class="space-y-1.5">
-                        <div class="flex items-start gap-2 min-w-0">
+                <div class="etc-youth-card p-2 rounded-xl border ${y.excluded ? 'opacity-60 border-dashed' : 'border-slate-200/80 dark:border-slate-800'} bg-slate-50/60 dark:bg-[#0B0F19]/40 hover:border-blue-400/60 transition flex flex-col justify-between gap-1.5" data-id="${esc(y.id)}">
+                    <div class="space-y-1">
+                        <div class="flex items-start gap-1.5 min-w-0">
                             ${y.photo_url
-                                ? `<button type="button" class="etc-photo-zoom w-9 h-9 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 cursor-zoom-in" data-photo="${esc(y.photo_url)}" data-name="${esc(y.name)}"><img src="${esc(y.photo_url)}" alt="${esc(y.name)}" class="w-full h-full object-cover"></button>`
-                                : `<div class="w-9 h-9 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-800/80 flex items-center justify-center shrink-0 font-black text-xs ${y.bs === 'B' ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400'}">${esc(String(y.name || '?').slice(0, 1))}</div>`
+                                ? `<button type="button" class="etc-photo-zoom w-8 h-8 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 cursor-zoom-in" data-photo="${esc(y.photo_url)}" data-name="${esc(y.name)}"><img src="${esc(y.photo_url)}" alt="${esc(y.name)}" class="w-full h-full object-cover"></button>`
+                                : `<div class="w-8 h-8 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-800/80 flex items-center justify-center shrink-0 font-black text-[11px] ${y.bs === 'B' ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400'}">${esc(String(y.name || '?').slice(0, 1))}</div>`
                             }
                             <div class="min-w-0 flex-1">
-                                <div class="flex items-center gap-1 flex-wrap">
-                                    <span class="font-black text-xs sm:text-sm text-slate-800 dark:text-slate-100 truncate">${esc(y.name)}</span>
+                                <div class="flex items-center gap-1 flex-wrap leading-tight">
+                                    <span class="font-black text-xs text-slate-800 dark:text-slate-100 truncate">${esc(y.name)}</span>
                                     ${ageStr ? `<span class="text-[10px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap">${esc(ageStr)}</span>` : ''}
                                 </div>
                                 <div class="flex flex-wrap items-center gap-1 mt-0.5">
-                                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold truncate max-w-full ${y.source === 'external' ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300' : 'bg-slate-200/70 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}">${esc(affil)}</span>
-                                    ${y.excluded ? '<span class="px-1 py-0.5 rounded bg-rose-100 text-rose-600 text-[9px] font-black">숨김</span>' : ''}
+                                    <span class="px-1.5 py-0.2 rounded text-[9px] font-bold truncate max-w-full ${y.source === 'external' ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300' : 'bg-slate-200/70 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}">${esc(affil)}</span>
+                                    ${y.excluded ? '<span class="px-1 py-0.2 rounded bg-rose-100 text-rose-600 text-[9px] font-black">숨김</span>' : ''}
                                 </div>
                             </div>
                         </div>
@@ -197,9 +197,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         ` : ''}
                     </div>
                     <div class="flex items-center justify-end gap-1 pt-1 border-t border-slate-200/60 dark:border-slate-800/70">
-                        <button type="button" class="etc-add-hist-btn px-2 py-1 rounded-md bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[10px] font-black cursor-pointer" data-id="${esc(y.id)}">+ 이력</button>
-                        <button type="button" class="etc-edit-youth-btn px-2 py-1 rounded-md bg-white hover:bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-bold cursor-pointer" data-id="${esc(y.id)}">상세</button>
-                        <button type="button" class="etc-toggle-exclude-btn px-2 py-1 rounded-md ${y.excluded ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/30 dark:text-rose-300'} text-[10px] font-bold cursor-pointer" data-id="${esc(y.id)}">${y.excluded ? '복구' : '제외'}</button>
+                        <button type="button" class="etc-add-hist-btn px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[10px] font-black cursor-pointer" data-id="${esc(y.id)}">+이력</button>
+                        <button type="button" class="etc-edit-youth-btn px-1.5 py-0.5 rounded bg-white hover:bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-bold cursor-pointer" data-id="${esc(y.id)}">상세</button>
+                        <button type="button" class="etc-toggle-exclude-btn px-1.5 py-0.5 rounded ${y.excluded ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/30 dark:text-rose-300'} text-[10px] font-bold cursor-pointer" data-id="${esc(y.id)}">${y.excluded ? '복구' : '제외'}</button>
                     </div>
                 </div>
             `;
@@ -291,6 +291,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (inp) inp.disabled = isInternal;
         });
 
+        document.getElementById('youthChurchService').value = youthObj?.church_service || '';
         document.getElementById('youthJob').value = youthObj?.job || '';
         document.getElementById('youthRegion').value = youthObj?.region || '';
         document.getElementById('youthSalvationYear').value = youthObj?.salvation_year || '';
@@ -475,6 +476,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const id = document.getElementById('youthFormId').value;
             const source = document.getElementById('youthFormSource').value;
             const payload = {
+                church_service: document.getElementById('youthChurchService')?.value.trim() || '',
                 job: document.getElementById('youthJob').value.trim(),
                 region: document.getElementById('youthRegion').value.trim(),
                 salvation_year: document.getElementById('youthSalvationYear').value.trim(),
