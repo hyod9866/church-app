@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>etc - Pastoral Ministry Program</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: 'class' }</script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/dark-theme-fixes.css?v=20260904-1">
+    <style>
+        body { font-family: 'Noto Sans KR', sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-[#0B0F19] text-slate-800 dark:text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-900 dark:from-[#0B0F19] dark:via-[#111827] dark:to-[#0F172A] text-white px-4 py-3 shadow-lg flex flex-wrap gap-2 justify-between items-center z-20 border-b border-blue-800/40 dark:border-slate-800/80">
+        <div class="flex items-center gap-3 min-w-0">
+            <a href="/" class="flex items-center gap-2 hover:opacity-90 transition">
+                <span class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center font-black text-sm">P</span>
+                <h1 class="text-base md:text-lg font-black tracking-tight truncate">Pastoral Ministry Program</h1>
+            </a>
+        </div>
+        <div class="flex gap-2 overflow-x-auto no-scrollbar items-center">
+            <a href="/" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-3 py-1.5 rounded-lg font-medium transition text-xs md:text-sm whitespace-nowrap flex items-center gap-1.5">달력</a>
+            <a href="/status.html" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-3 py-1.5 rounded-lg font-medium transition text-xs md:text-sm whitespace-nowrap">교회 현황</a>
+            <a href="/member_management.html" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-3 py-1.5 rounded-lg font-medium transition text-xs md:text-sm whitespace-nowrap">성도 현황</a>
+            <a href="/visitation_history.html" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-3 py-1.5 rounded-lg font-medium transition text-xs md:text-sm whitespace-nowrap">심방 관리</a>
+            <a href="/counseling_history.html" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-3 py-1.5 rounded-lg font-medium transition text-xs md:text-sm whitespace-nowrap">상담 관리</a>
+            <a href="/meeting_dashboard.html" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-3 py-1.5 rounded-lg font-medium transition text-xs md:text-sm whitespace-nowrap">모임 현황</a>
+            <a href="/etc.html" class="bg-white text-blue-900 dark:bg-blue-600 dark:text-white border border-white dark:border-blue-500/80 px-3 py-1.5 rounded-lg font-black shadow-sm text-xs md:text-sm whitespace-nowrap">etc</a>
+            <a href="/admin_settings.html" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 px-3 py-1.5 rounded-lg font-medium transition text-xs md:text-sm whitespace-nowrap">관리자 설정</a>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 md:p-6 space-y-4">
+
+        <!-- Top Summary & Controls -->
+        <section class="bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-4 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2 text-xs font-black">
+                    <span class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">전체 <span id="statTotal" class="text-blue-600 dark:text-blue-400">0</span>명</span>
+                    <span class="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border border-blue-100 dark:border-blue-900/40">형제 <span id="statBrother">0</span>명</span>
+                    <span class="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 border border-rose-100 dark:border-rose-900/40">자매 <span id="statSister">0</span>명</span>
+                    <span class="px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 border border-purple-100 dark:border-purple-900/40">타교구·타교회 <span id="statExternal">0</span>명</span>
+                    <span class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-100 dark:border-emerald-900/40">소개 이력 <span id="statHistory">0</span>건</span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button id="openAddYouthBtn" type="button" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black shadow-sm transition cursor-pointer flex items-center gap-1.5">
+                        <i class="fa-solid fa-user-plus"></i> 타교구/타교회 청년 등록
+                    </button>
+                    <button id="openAddHistoryBtn" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm transition cursor-pointer flex items-center gap-1.5">
+                        <i class="fa-solid fa-plus"></i> 소개 이력 기록
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                <input id="etcSearchInput" type="text" placeholder="이름, 교회, 교구, 직업, 메모 검색..." class="sm:col-span-2 border border-slate-200 dark:border-slate-700/60 rounded-xl px-3 py-2 text-xs md:text-sm font-bold bg-slate-50 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20">
+                <select id="etcSourceFilter" class="border border-slate-200 dark:border-slate-700/60 rounded-xl px-3 py-2 text-xs md:text-sm font-bold bg-white dark:bg-slate-800 outline-none cursor-pointer">
+                    <option value="all">전체 소속 (우리 교구 + 타교구·타교회)</option>
+                    <option value="internal">우리 교구 청년만</option>
+                    <option value="external">타교구·타교회 등록만</option>
+                    <option value="has_history">소개 이력 있는 인원만</option>
+                </select>
+                <label class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-slate-800 text-xs font-bold cursor-pointer select-none">
+                    <input id="etcShowHidden" type="checkbox" class="w-4 h-4 rounded text-blue-600">
+                    <span>숨긴 인원도 표시</span>
+                </label>
+            </div>
+        </section>
+
+        <!-- View Tabs (Mobile / Quick Focus) -->
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+            <button type="button" class="etc-view-tab px-3.5 py-2 rounded-xl text-xs font-black bg-slate-800 text-white dark:bg-blue-600 transition cursor-pointer" data-view="all">한눈에 보기 (형제 · 자매 · 이력)</button>
+            <button type="button" class="etc-view-tab px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-[#131B2E] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition cursor-pointer" data-view="brothers">형제만</button>
+            <button type="button" class="etc-view-tab px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-[#131B2E] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition cursor-pointer" data-view="sisters">자매만</button>
+            <button type="button" class="etc-view-tab px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-[#131B2E] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition cursor-pointer" data-view="history">소개 이력 전체</button>
+        </div>
+
+        <!-- Side-by-Side Overview: Brothers & Sisters -->
+        <section id="etcBoardSection" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Brothers Column -->
+            <div id="brothersCol" class="bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex flex-col overflow-hidden">
+                <div class="px-4 py-3 bg-blue-50/70 dark:bg-blue-950/25 border-b border-blue-100 dark:border-blue-900/30 flex justify-between items-center">
+                    <h2 class="text-sm font-black text-blue-800 dark:text-blue-300 flex items-center gap-2">👨 형제 명단</h2>
+                    <span id="brothersColCount" class="text-[11px] font-black text-blue-600 dark:text-blue-400">0명</span>
+                </div>
+                <div id="brothersList" class="p-3 space-y-2.5 max-h-[620px] overflow-y-auto no-scrollbar"></div>
+            </div>
+
+            <!-- Sisters Column -->
+            <div id="sistersCol" class="bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex flex-col overflow-hidden">
+                <div class="px-4 py-3 bg-rose-50/70 dark:bg-rose-950/25 border-b border-rose-100 dark:border-rose-900/30 flex justify-between items-center">
+                    <h2 class="text-sm font-black text-rose-800 dark:text-rose-300 flex items-center gap-2">👩 자매 명단</h2>
+                    <span id="sistersColCount" class="text-[11px] font-black text-rose-600 dark:text-rose-400">0명</span>
+                </div>
+                <div id="sistersList" class="p-3 space-y-2.5 max-h-[620px] overflow-y-auto no-scrollbar"></div>
+            </div>
+        </section>
+
+        <!-- History Timeline Section -->
+        <section id="etcHistorySection" class="bg-white dark:bg-[#131B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 dark:bg-[#0B0F19]/40 border-b border-slate-100 dark:border-slate-800 flex flex-wrap justify-between items-center gap-2">
+                <h2 class="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">📜 소개 · 진행 이력</h2>
+                <span id="historyListCount" class="text-[11px] font-black text-slate-500">0건</span>
+            </div>
+            <div id="historyList" class="divide-y divide-slate-100 dark:divide-slate-800/80"></div>
+        </section>
+
+    </main>
+
+    <!-- Modal: Add / Edit Youth Profile + Individual History -->
+    <div id="etcYouthModal" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm hidden z-[100] flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-[#131B2E] w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90vh] overflow-hidden">
+            <div class="p-4 bg-gradient-to-r from-slate-800 to-slate-900 text-white flex justify-between items-center">
+                <h3 id="etcYouthModalTitle" class="font-black text-base">청년 정보</h3>
+                <button type="button" id="closeEtcYouthModal" class="text-slate-400 hover:text-white cursor-pointer text-lg font-bold">✕</button>
+            </div>
+            <form id="etcYouthForm" class="flex-1 overflow-y-auto p-5 space-y-4 no-scrollbar">
+                <input type="hidden" id="youthFormId" value="">
+                <input type="hidden" id="youthFormSource" value="external">
+
+                <div id="youthBasicFields" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">이름 *</label>
+                        <input id="youthName" type="text" required class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-bold bg-white dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">성별</label>
+                        <select id="youthBs" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-bold bg-white dark:bg-slate-800">
+                            <option value="B">형제</option>
+                            <option value="S">자매</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">출생연도</label>
+                        <input id="youthBirthYear" type="number" placeholder="예: 1997" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-bold bg-white dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">소속 교회</label>
+                        <input id="youthChurch" type="text" placeholder="예: 서울중앙교회, 대전교회" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-bold bg-white dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">교구</label>
+                        <input id="youthParish" type="text" placeholder="예: 송정교구, 의왕교구" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-bold bg-white dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">구역 / 연락처</label>
+                        <input id="youthDistrict" type="text" placeholder="구역 또는 연락처" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-bold bg-white dark:bg-slate-800">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">직업 / 전공</label>
+                        <input id="youthJob" type="text" placeholder="예: 간호사, 개발자" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold bg-white dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">거주 / 직장 지역</label>
+                        <input id="youthRegion" type="text" placeholder="예: 안양, 판교" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold bg-white dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">구원연도</label>
+                        <input id="youthSalvationYear" type="text" placeholder="예: 2015" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold bg-white dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">키 / 비고</label>
+                        <input id="youthHeight" type="text" placeholder="예: 175" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold bg-white dark:bg-slate-800">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">성향 · 신앙 · 가정 · 희망사항 메모</label>
+                    <textarea id="youthMemo" rows="3" placeholder="한눈에 참고할 특징이나 희망 조건을 적어두세요..." class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs md:text-sm font-medium bg-white dark:bg-slate-800"></textarea>
+                </div>
+
+                <label id="youthExcludedWrap" class="hidden flex items-center gap-2 text-xs font-bold text-slate-500 cursor-pointer">
+                    <input id="youthExcluded" type="checkbox" class="w-4 h-4 rounded text-rose-600">
+                    <span>etc 명단에서 숨기기 (기존 성도 데이터는 그대로 유지됨)</span>
+                </label>
+
+                <div id="youthPersonalHistoryWrap" class="hidden pt-3 border-t border-dashed border-slate-200 dark:border-slate-800 space-y-2">
+                    <div class="flex justify-between items-center">
+                        <h4 class="text-xs font-black text-blue-600 dark:text-blue-400">이 청년의 소개 이력</h4>
+                        <button type="button" id="youthModalAddHistoryBtn" class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[11px] font-black cursor-pointer">+ 이력 추가</button>
+                    </div>
+                    <div id="youthPersonalHistoryList" class="space-y-1.5 text-xs"></div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center gap-2">
+                    <button type="button" id="deleteEtcYouthBtn" class="hidden px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-black cursor-pointer">삭제</button>
+                    <div class="flex gap-2 ml-auto">
+                        <button type="button" id="cancelEtcYouthBtn" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer">취소</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm cursor-pointer">저장</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Add / Edit Match History -->
+    <div id="etcHistoryModal" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm hidden z-[110] flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-[#131B2E] w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="p-4 bg-gradient-to-r from-blue-800 to-indigo-900 text-white flex justify-between items-center">
+                <h3 id="etcHistoryModalTitle" class="font-black text-base">소개 이력 기록</h3>
+                <button type="button" id="closeEtcHistoryModal" class="text-white/70 hover:text-white cursor-pointer text-lg font-bold">✕</button>
+            </div>
+            <form id="etcHistoryForm" class="p-5 space-y-3.5">
+                <input type="hidden" id="historyFormId" value="">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">날짜</label>
+                        <input id="historyDate" type="date" required class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs md:text-sm font-bold bg-white dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">진행 구분</label>
+                        <select id="historyStatus" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs md:text-sm font-bold bg-white dark:bg-slate-800">
+                            <option value="소개">소개</option>
+                            <option value="만남중">만남중</option>
+                            <option value="교제중">교제중</option>
+                            <option value="마무리">마무리</option>
+                            <option value="성사">성사</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="historyPairSelectors" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-black text-blue-600 dark:text-blue-400 uppercase mb-1">형제 *</label>
+                        <select id="historyBrotherSelect" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs md:text-sm font-bold bg-white dark:bg-slate-800"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black text-rose-600 dark:text-rose-400 uppercase mb-1">자매 *</label>
+                        <select id="historySisterSelect" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs md:text-sm font-bold bg-white dark:bg-slate-800"></select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase mb-1">내용 / 결과 메모</label>
+                    <textarea id="historyMemo" rows="3" placeholder="소개 경로, 만남 반응, 결과 등 기록..." class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs md:text-sm font-medium bg-white dark:bg-slate-800"></textarea>
+                </div>
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
+                    <button type="button" id="cancelEtcHistoryBtn" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer">취소</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-sm cursor-pointer">저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/theme.js?v=final-theme-fix-10"></script>
+    <script src="/js/guest-banner.js?v=20261206-1"></script>
+    <script src="/js/etc.js?v=20261206-1"></script>
+</body>
+</html>

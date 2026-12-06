@@ -8,6 +8,9 @@
         .then(session => {
             if (!session || session.role !== 'guest') return;
 
+            // 게스트 모드에서는 관리자 전용 etc 탭 숨김
+            document.querySelectorAll('a[href="/etc.html"]').forEach(el => { el.style.display = 'none'; });
+
             const banner = document.createElement('div');
             banner.id = 'guestModeBanner';
             banner.style.cssText = [

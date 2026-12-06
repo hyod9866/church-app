@@ -204,6 +204,9 @@ function checkAuth(req, res, next) {
     // [2026-08-27] 게스트 계정은 조회(GET)만 허용 — 등록/수정/삭제(POST/PUT/PATCH/DELETE)는
     // UI에서 버튼을 숨기더라도 API 자체에서 한 번 더 막아 데이터가 실수로/우회로 바뀌지 않게 한다.
     // 로그아웃(/api/logout)만 예외로 허용해서 게스트도 로그아웃은 할 수 있게 한다.
+    if (user.role === 'guest' && (url === '/etc.html' || url.startsWith('/api/etc'))) {
+      return res.status(403).json({ error: '접근 권한이 없습니다.' });
+    }
     if (user.role === 'guest' && req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
       if (url !== '/api/logout') {
         return res.status(403).json({ error: '게스트 계정은 조회만 가능합니다. 등록·수정·삭제는 관리자 계정으로 로그인해 주세요.' });
@@ -8522,6 +8525,332 @@ app.get('/api/cron/daily-reminders', async (req, res) => {
     res.json({ success: true, message: 'Notification sent successfully.', count: meetings.length });
   } catch (err) {
     console.error('Daily Reminders Cron Error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================
+// etc (미혼 청년 현황 · 타교구/타교회 등록 · 소개 이력 관리) API
+// ============================================================
+const ETC_STORE_KEY = 'etc_matching_store';
+let etcSaveChain = Promise.resolve();
+
+async function loadEtcStore() {
+  if (inMemorySettings[ETC_STORE_KEY] && typeof inMemorySettings[ETC_STORE_KEY] === 'object') {
+    return inMemorySettings[ETC_STORE_KEY];
+  }
+  let store = null;
+  try {
+    const { data, error } = await supabase
+      .from('settings')
+      .select('value')
+      .eq('key', ETC_STORE_KEY)
+      .maybeSingle();
+    if (!error && data?.value && typeof data.value === 'object') {
+      store = data.value;
+    }
+  } catch (e) {}
+
+  if (!store) {
+    try {
+      const { data: recData } = await supabase
+        .from('member_records')
+        .select('remark')
+        .eq('status', 'SETTING_' + ETC_STORE_KEY)
+        .order('id', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (recData?.remark) {
+        const parsed = JSON.parse(recData.remark);
+        if (parsed && typeof parsed === 'object') store = parsed;
+      }
+    } catch (e) {}
+  }
+
+  const normalized = {
+    externalYouth: Array.isArray(store?.externalYouth) ? store.externalYouth : [],
+    metaByKey: (store?.metaByKey && typeof store.metaByKey === 'object') ? store.metaByKey : {},
+    history: Array.isArray(store?.history) ? store.history : []
+  };
+  inMemorySettings[ETC_STORE_KEY] = normalized;
+  return normalized;
+}
+
+function saveEtcStore(nextStore) {
+  etcSaveChain = etcSaveChain.then(async () => {
+    inMemorySettings[ETC_STORE_KEY] = nextStore;
+    const serialized = JSON.stringify(nextStore);
+    const status = 'SETTING_' + ETC_STORE_KEY;
+    try {
+      const { data: existing } = await supabase
+        .from('member_records')
+        .select('id')
+        .eq('status', status)
+        .order('id', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (existing?.id) {
+        await supabase.from('member_records').update({ remark: serialized }).eq('id', existing.id);
+      } else {
+        await supabase.from('member_records').insert({
+          member_id: 289,
+          date: '2026-01-01',
+          status,
+          remark: serialized
+        });
+      }
+    } catch (e) {
+      console.warn('[ETC STORE] member_records save failed:', e.message);
+    }
+    try {
+      await supabase.from('settings').upsert({
+        key: ETC_STORE_KEY,
+        value: nextStore,
+        updated_at: new Date().toISOString()
+      });
+    } catch (e) {}
+  }).catch((e) => {
+    console.error('[ETC STORE] save chain error:', e);
+  });
+  return etcSaveChain;
+}
+
+app.get('/api/etc/overview', async (req, res) => {
+  try {
+    const [store, allMembers] = await Promise.all([
+      loadEtcStore(),
+      fetchAllRows((from, to) =>
+        supabase
+          .from('members')
+          .select('id, name, bs, birth_year, church, parish, district, category, position, church_service, marital_status, salvation_date, phone, address, memo, status, member_status')
+          .eq('status', 'active')
+          .eq('member_status', 'member')
+          .neq('name', ANONYMOUS_COUNSELING_NAME)
+          .range(from, to)
+      )
+    ]);
+
+    const metaByKey = store.metaByKey || {};
+    const internalYouth = (allMembers || [])
+      .filter(m => {
+        if (m.marital_status === '기혼') return false;
+        const by = parseInt(m.birth_year, 10);
+        const isYouthAge = !isNaN(by) && by >= 1985 && by <= 2007;
+        return m.category === '청년회' || (isYouthAge && m.category !== '은장회');
+      })
+      .map(m => {
+        const key = `m_${m.id}`;
+        const meta = metaByKey[key] || {};
+        return {
+          id: key,
+          member_id: m.id,
+          source: 'internal',
+          name: m.name,
+          bs: m.bs || 'B',
+          birth_year: m.birth_year || '',
+          church: m.church || '서울중앙교회',
+          parish: m.parish || '',
+          district: m.district || '',
+          category: m.category || '',
+          position: m.position || '',
+          phone: m.phone || '',
+          salvation_year: meta.salvation_year || (m.salvation_date ? String(m.salvation_date).slice(0, 4) : ''),
+          job: meta.job || '',
+          region: meta.region || '',
+          height: meta.height || '',
+          memo: meta.memo !== undefined ? meta.memo : '',
+          excluded: !!meta.excluded
+        };
+      });
+
+    const externalYouth = (store.externalYouth || []).map(x => ({
+      ...x,
+      source: 'external',
+      excluded: !!x.excluded
+    }));
+
+    const youth = [...internalYouth, ...externalYouth].sort((a, b) =>
+      String(a.name || '').localeCompare(String(b.name || ''), 'ko')
+    );
+    const history = [...(store.history || [])].sort((a, b) => {
+      if ((a.date || '') !== (b.date || '')) return (a.date || '') > (b.date || '') ? -1 : 1;
+      return (b.id || 0) - (a.id || 0);
+    });
+
+    res.json({ youth, history });
+  } catch (err) {
+    console.error('GET /api/etc/overview error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 타교구/타교회 청년 신규 등록
+app.post('/api/etc/youth', express.json(), async (req, res) => {
+  try {
+    const b = req.body || {};
+    const name = String(b.name || '').trim();
+    if (!name) return res.status(400).json({ error: '이름을 입력해 주세요.' });
+    const store = await loadEtcStore();
+    const newItem = {
+      id: `ext_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      source: 'external',
+      name,
+      bs: b.bs === 'S' ? 'S' : 'B',
+      birth_year: String(b.birth_year || '').trim(),
+      church: String(b.church || '서울중앙교회').trim(),
+      parish: String(b.parish || '').trim(),
+      district: String(b.district || '').trim(),
+      phone: String(b.phone || '').trim(),
+      salvation_year: String(b.salvation_year || '').trim(),
+      job: String(b.job || '').trim(),
+      region: String(b.region || '').trim(),
+      height: String(b.height || '').trim(),
+      memo: String(b.memo || '').trim(),
+      excluded: false,
+      created_at: new Date().toISOString()
+    };
+    const nextStore = {
+      ...store,
+      externalYouth: [...(store.externalYouth || []), newItem]
+    };
+    await saveEtcStore(nextStore);
+    res.json(newItem);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 청년 정보/메모 수정 (내부 성도는 metaByKey에만 저장, 외부 청년은 externalYouth 수정)
+app.put('/api/etc/youth/:id', express.json(), async (req, res) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    const b = req.body || {};
+    const store = await loadEtcStore();
+    if (id.startsWith('m_')) {
+      const nextMeta = {
+        ...(store.metaByKey?.[id] || {}),
+        ...(b.job !== undefined ? { job: String(b.job || '').trim() } : {}),
+        ...(b.region !== undefined ? { region: String(b.region || '').trim() } : {}),
+        ...(b.height !== undefined ? { height: String(b.height || '').trim() } : {}),
+        ...(b.salvation_year !== undefined ? { salvation_year: String(b.salvation_year || '').trim() } : {}),
+        ...(b.memo !== undefined ? { memo: String(b.memo || '').trim() } : {}),
+        ...(b.excluded !== undefined ? { excluded: !!b.excluded } : {})
+      };
+      const nextStore = {
+        ...store,
+        metaByKey: { ...(store.metaByKey || {}), [id]: nextMeta }
+      };
+      await saveEtcStore(nextStore);
+      return res.json({ id, ...nextMeta });
+    } else {
+      const list = [...(store.externalYouth || [])];
+      const idx = list.findIndex(x => x.id === id);
+      if (idx === -1) return res.status(404).json({ error: '대상을 찾을 수 없습니다.' });
+      list[idx] = {
+        ...list[idx],
+        ...(b.name !== undefined ? { name: String(b.name || '').trim() } : {}),
+        ...(b.bs !== undefined ? { bs: b.bs === 'S' ? 'S' : 'B' } : {}),
+        ...(b.birth_year !== undefined ? { birth_year: String(b.birth_year || '').trim() } : {}),
+        ...(b.church !== undefined ? { church: String(b.church || '').trim() } : {}),
+        ...(b.parish !== undefined ? { parish: String(b.parish || '').trim() } : {}),
+        ...(b.district !== undefined ? { district: String(b.district || '').trim() } : {}),
+        ...(b.phone !== undefined ? { phone: String(b.phone || '').trim() } : {}),
+        ...(b.salvation_year !== undefined ? { salvation_year: String(b.salvation_year || '').trim() } : {}),
+        ...(b.job !== undefined ? { job: String(b.job || '').trim() } : {}),
+        ...(b.region !== undefined ? { region: String(b.region || '').trim() } : {}),
+        ...(b.height !== undefined ? { height: String(b.height || '').trim() } : {}),
+        ...(b.memo !== undefined ? { memo: String(b.memo || '').trim() } : {}),
+        ...(b.excluded !== undefined ? { excluded: !!b.excluded } : {})
+      };
+      await saveEtcStore({ ...store, externalYouth: list });
+      return res.json(list[idx]);
+    }
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 타교구/타교회 청년 삭제
+app.delete('/api/etc/youth/:id', async (req, res) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    const store = await loadEtcStore();
+    if (id.startsWith('m_')) {
+      const nextMeta = { ...(store.metaByKey || {}) };
+      nextMeta[id] = { ...(nextMeta[id] || {}), excluded: true };
+      await saveEtcStore({ ...store, metaByKey: nextMeta });
+      return res.json({ status: 'hidden' });
+    }
+    const nextExt = (store.externalYouth || []).filter(x => x.id !== id);
+    await saveEtcStore({ ...store, externalYouth: nextExt });
+    res.json({ status: 'deleted' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 소개/매칭 이력 추가
+app.post('/api/etc/history', express.json(), async (req, res) => {
+  try {
+    const b = req.body || {};
+    const date = String(b.date || '').trim() || getKstTodayStr();
+    const brother_name = String(b.brother_name || '').trim();
+    const sister_name = String(b.sister_name || '').trim();
+    if (!brother_name || !sister_name) {
+      return res.status(400).json({ error: '형제와 자매를 모두 선택(입력)해 주세요.' });
+    }
+    const store = await loadEtcStore();
+    const entry = {
+      id: Date.now(),
+      date,
+      brother_id: String(b.brother_id || '').trim(),
+      brother_name,
+      brother_info: String(b.brother_info || '').trim(),
+      sister_id: String(b.sister_id || '').trim(),
+      sister_name,
+      sister_info: String(b.sister_info || '').trim(),
+      status: String(b.status || '소개').trim(),
+      memo: String(b.memo || '').trim(),
+      created_at: new Date().toISOString()
+    };
+    await saveEtcStore({ ...store, history: [entry, ...(store.history || [])] });
+    res.json(entry);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 소개/매칭 이력 수정
+app.put('/api/etc/history/:id', express.json(), async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const b = req.body || {};
+    const store = await loadEtcStore();
+    const list = [...(store.history || [])];
+    const idx = list.findIndex(x => Number(x.id) === id);
+    if (idx === -1) return res.status(404).json({ error: '이력을 찾을 수 없습니다.' });
+    list[idx] = {
+      ...list[idx],
+      ...(b.date !== undefined ? { date: String(b.date || '').trim() } : {}),
+      ...(b.status !== undefined ? { status: String(b.status || '').trim() } : {}),
+      ...(b.memo !== undefined ? { memo: String(b.memo || '').trim() } : {})
+    };
+    await saveEtcStore({ ...store, history: list });
+    res.json(list[idx]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 소개/매칭 이력 삭제
+app.delete('/api/etc/history/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const store = await loadEtcStore();
+    const nextHistory = (store.history || []).filter(x => Number(x.id) !== id);
+    await saveEtcStore({ ...store, history: nextHistory });
+    res.json({ status: 'deleted' });
+  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
