@@ -78,8 +78,16 @@ document.addEventListener('DOMContentLoaded', () => {
             return true;
         });
 
-        const brothers = filtered.filter(y => y.bs === 'B');
-        const sisters = filtered.filter(y => y.bs === 'S');
+        const sortByAgeDesc = (a, b) => {
+            const ya = parseInt(a.birth_year, 10);
+            const yb = parseInt(b.birth_year, 10);
+            const va = !isNaN(ya) && ya >= 1940 && ya <= 2020 ? ya : 9999;
+            const vb = !isNaN(yb) && yb >= 1940 && yb <= 2020 ? yb : 9999;
+            if (va !== vb) return va - vb; // 출생연도가 작을수록 나이가 많음
+            return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+        };
+        const brothers = filtered.filter(y => y.bs === 'B').sort(sortByAgeDesc);
+        const sisters = filtered.filter(y => y.bs === 'S').sort(sortByAgeDesc);
 
         document.getElementById('statTotal').textContent = visibleBase.length;
         document.getElementById('statBrother').textContent = visibleBase.filter(y => y.bs === 'B').length;
@@ -330,7 +338,15 @@ document.addEventListener('DOMContentLoaded', () => {
     function populateYouthSelect(selectId, list, selectedId) {
         const sel = document.getElementById(selectId);
         if (!sel) return;
-        sel.innerHTML = `<option value="">선택하세요</option><option value="__manual__">+ 직접 입력 (DB 미등록)</option>` + list.map(y => {
+        const sorted = [...list].sort((a, b) => {
+            const ya = parseInt(a.birth_year, 10);
+            const yb = parseInt(b.birth_year, 10);
+            const va = !isNaN(ya) && ya >= 1940 && ya <= 2020 ? ya : 9999;
+            const vb = !isNaN(yb) && yb >= 1940 && yb <= 2020 ? yb : 9999;
+            if (va !== vb) return va - vb;
+            return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+        });
+        sel.innerHTML = `<option value="">선택하세요</option><option value="__manual__">+ 직접 입력 (DB 미등록)</option>` + sorted.map(y => {
             const label = `${y.name} (${getAgeLabel(y.birth_year) || '나이?'} · ${getAffilLabel(y)})`;
             return `<option value="${esc(y.id)}">${esc(label)}</option>`;
         }).join('');
