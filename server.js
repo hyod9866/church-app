@@ -8839,7 +8839,15 @@ app.put('/api/etc/history/:id', express.json(), async (req, res) => {
       ...list[idx],
       ...(b.date !== undefined ? { date: String(b.date || '').trim() } : {}),
       ...(b.status !== undefined ? { status: String(b.status || '').trim() } : {}),
-      ...(b.memo !== undefined ? { memo: String(b.memo || '').trim() } : {})
+      ...(b.memo !== undefined ? { memo: String(b.memo || '').trim() } : {}),
+      ...(b.brother_id !== undefined ? { brother_id: String(b.brother_id || '').trim() } : {}),
+      ...(b.brother_name !== undefined ? { brother_name: String(b.brother_name || '').trim() } : {}),
+      ...(b.brother_info !== undefined ? { brother_info: String(b.brother_info || '').trim() } : {}),
+      ...(b.brother_photo !== undefined ? { brother_photo: String(b.brother_photo || '').trim() } : {}),
+      ...(b.sister_id !== undefined ? { sister_id: String(b.sister_id || '').trim() } : {}),
+      ...(b.sister_name !== undefined ? { sister_name: String(b.sister_name || '').trim() } : {}),
+      ...(b.sister_info !== undefined ? { sister_info: String(b.sister_info || '').trim() } : {}),
+      ...(b.sister_photo !== undefined ? { sister_photo: String(b.sister_photo || '').trim() } : {})
     };
     await saveEtcStore({ ...store, history: list });
     res.json(list[idx]);

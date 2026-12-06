@@ -316,12 +316,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const myHist = getHistoryForYouth(youthObj);
             histList.innerHTML = myHist.length > 0
                 ? myHist.map(h => `
-                    <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 flex justify-between gap-2">
-                        <div>
-                            <span class="font-bold text-slate-500">${esc(h.date)}</span>
-                            <span class="px-1.5 py-0.5 rounded border text-[10px] font-black ml-1 ${statusBadgeClass(h.status)}">${esc(h.status)}</span>
-                            <span class="font-black ml-1">${esc(youthObj.bs === 'B' ? h.sister_name : h.brother_name)}</span>
-                            ${h.memo ? `<div class="text-slate-600 dark:text-slate-300 mt-0.5">${esc(h.memo)}</div>` : ''}
+                    <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 flex items-start justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <div>
+                                <span class="font-bold text-slate-500">${esc(h.date)}</span>
+                                <span class="px-1.5 py-0.5 rounded border text-[10px] font-black ml-1 ${statusBadgeClass(h.status)}">${esc(h.status)}</span>
+                                <span class="font-black ml-1">${esc(youthObj.bs === 'B' ? h.sister_name : h.brother_name)}</span>
+                            </div>
+                            ${h.memo ? `<div class="text-slate-600 dark:text-slate-300 mt-1 whitespace-pre-wrap">${esc(h.memo)}</div>` : ''}
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" class="etc-edit-hist-btn px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer" data-id="${h.id}">수정</button>
+                            <button type="button" class="etc-del-hist-btn px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10px] font-bold cursor-pointer" data-id="${h.id}">삭제</button>
                         </div>
                     </div>
                 `).join('')
@@ -488,20 +494,41 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('historyMemo').value = isEdit ? (existingHist.memo || '') : '';
 
         const pairBox = document.getElementById('historyPairSelectors');
-        pairBox.classList.toggle('hidden', isEdit);
-        if (!isEdit) {
-            const brothers = allYouth.filter(y => y.bs === 'B');
-            const sisters = allYouth.filter(y => y.bs === 'S');
-            populateYouthSelect('historyBrotherSelect', brothers, preselectYouth?.bs === 'B' ? preselectYouth.id : '');
-            populateYouthSelect('historySisterSelect', sisters, preselectYouth?.bs === 'S' ? preselectYouth.id : '');
-            ['historyBrotherManualName', 'historyBrotherManualChurch', 'historyBrotherManualBirth', 'historySisterManualName', 'historySisterManualChurch', 'historySisterManualBirth'].forEach(id => {
-                const inp = document.getElementById(id);
-                if (inp) inp.value = '';
-            });
-            setManualHistoryPhoto('B', '');
-            setManualHistoryPhoto('S', '');
-            syncManualPairInputs();
-        }
+        pairBox.classList.remove('hidden');
+        const brothers = allYouth.filter(y => y.bs === 'B');
+        const sisters = allYouth.filter(y => y.bs === 'S');
+
+        const fillPairSide = (side, list, existingId, existingName, existingInfo, existingPhoto, preselectObj) => {
+            const prefix = side === 'B' ? 'Brother' : 'Sister';
+            const selId = `history${prefix}Select`;
+            if (isEdit) {
+                const matched = existingId ? list.find(y => y.id === existingId) : list.find(y => y.name === existingName);
+                if (matched) {
+                    populateYouthSelect(selId, list, matched.id);
+                    document.getElementById(`history${prefix}ManualName`).value = '';
+                    document.getElementById(`history${prefix}ManualChurch`).value = '';
+                    document.getElementById(`history${prefix}ManualBirth`).value = '';
+                    setManualHistoryPhoto(side, '');
+                } else {
+                    populateYouthSelect(selId, list, '__manual__');
+                    document.getElementById(`history${prefix}ManualName`).value = existingName || '';
+                    const parts = String(existingInfo || '').split('·').map(s => s.trim());
+                    document.getElementById(`history${prefix}ManualChurch`).value = parts[0] || '';
+                    document.getElementById(`history${prefix}ManualBirth`).value = parts[1] || '';
+                    setManualHistoryPhoto(side, existingPhoto || '');
+                }
+            } else {
+                populateYouthSelect(selId, list, preselectObj?.bs === side ? preselectObj.id : '');
+                document.getElementById(`history${prefix}ManualName`).value = '';
+                document.getElementById(`history${prefix}ManualChurch`).value = '';
+                document.getElementById(`history${prefix}ManualBirth`).value = '';
+                setManualHistoryPhoto(side, '');
+            }
+        };
+
+        fillPairSide('B', brothers, existingHist?.brother_id, existingHist?.brother_name, existingHist?.brother_info, existingHist?.brother_photo, preselectYouth);
+        fillPairSide('S', sisters, existingHist?.sister_id, existingHist?.sister_name, existingHist?.sister_info, existingHist?.sister_photo, preselectYouth);
+        syncManualPairInputs();
         historyModal.classList.remove('hidden');
     }
 
@@ -513,68 +540,67 @@ document.addEventListener('DOMContentLoaded', () => {
             const status = document.getElementById('historyStatus').value;
             const memo = document.getElementById('historyMemo').value.trim();
 
-            if (id) {
-                const res = await fetch(`/api/etc/history/${id}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ date, status, memo })
-                });
-                if (!res.ok) return alert('수정에 실패했습니다.');
-            } else {
-                const bId = document.getElementById('historyBrotherSelect').value;
-                const sId = document.getElementById('historySisterSelect').value;
-                const bObj = bId && bId !== '__manual__' ? allYouth.find(y => y.id === bId) : null;
-                const sObj = sId && sId !== '__manual__' ? allYouth.find(y => y.id === sId) : null;
+            const bId = document.getElementById('historyBrotherSelect').value;
+            const sId = document.getElementById('historySisterSelect').value;
+            const bObj = bId && bId !== '__manual__' ? allYouth.find(y => y.id === bId) : null;
+            const sObj = sId && sId !== '__manual__' ? allYouth.find(y => y.id === sId) : null;
 
-                const formatManualInfo = (prefix) => {
-                    const ch = (document.getElementById(`history${prefix}ManualChurch`)?.value || '').trim();
-                    const by = (document.getElementById(`history${prefix}ManualBirth`)?.value || '').trim();
-                    const byLabel = by ? (by.length === 4 ? `${by.slice(-2)}년` : (by.endsWith('년') || by.endsWith('세') ? by : `${by}년`)) : '';
-                    return [ch, byLabel].filter(Boolean).join(' · ');
-                };
+            const formatManualInfo = (prefix) => {
+                const ch = (document.getElementById(`history${prefix}ManualChurch`)?.value || '').trim();
+                const by = (document.getElementById(`history${prefix}ManualBirth`)?.value || '').trim();
+                const byLabel = by ? (by.length === 4 ? `${by.slice(-2)}년` : (by.endsWith('년') || by.endsWith('세') ? by : `${by}년`)) : '';
+                return [ch, byLabel].filter(Boolean).join(' · ');
+            };
 
-                const brother_name = bId === '__manual__'
-                    ? (document.getElementById('historyBrotherManualName')?.value || '').trim()
-                    : (bObj?.name || '');
-                const brother_info = bId === '__manual__'
-                    ? formatManualInfo('Brother')
-                    : (bObj ? `${getAffilLabel(bObj)}${bObj.birth_year ? ' · ' + String(bObj.birth_year).slice(-2) + '년' : ''}` : '');
-                const brother_photo = bId === '__manual__'
-                    ? (document.getElementById('historyBrotherManualPhoto')?.value || '').trim()
-                    : (bObj?.photo_url || '');
+            const brother_name = bId === '__manual__'
+                ? (document.getElementById('historyBrotherManualName')?.value || '').trim()
+                : (bObj?.name || '');
+            const brother_info = bId === '__manual__'
+                ? formatManualInfo('Brother')
+                : (bObj ? `${getAffilLabel(bObj)}${bObj.birth_year ? ' · ' + String(bObj.birth_year).slice(-2) + '년' : ''}` : '');
+            const brother_photo = bId === '__manual__'
+                ? (document.getElementById('historyBrotherManualPhoto')?.value || '').trim()
+                : (bObj?.photo_url || '');
 
-                const sister_name = sId === '__manual__'
-                    ? (document.getElementById('historySisterManualName')?.value || '').trim()
-                    : (sObj?.name || '');
-                const sister_info = sId === '__manual__'
-                    ? formatManualInfo('Sister')
-                    : (sObj ? `${getAffilLabel(sObj)}${sObj.birth_year ? ' · ' + String(sObj.birth_year).slice(-2) + '년' : ''}` : '');
-                const sister_photo = sId === '__manual__'
-                    ? (document.getElementById('historySisterManualPhoto')?.value || '').trim()
-                    : (sObj?.photo_url || '');
+            const sister_name = sId === '__manual__'
+                ? (document.getElementById('historySisterManualName')?.value || '').trim()
+                : (sObj?.name || '');
+            const sister_info = sId === '__manual__'
+                ? formatManualInfo('Sister')
+                : (sObj ? `${getAffilLabel(sObj)}${sObj.birth_year ? ' · ' + String(sObj.birth_year).slice(-2) + '년' : ''}` : '');
+            const sister_photo = sId === '__manual__'
+                ? (document.getElementById('historySisterManualPhoto')?.value || '').trim()
+                : (sObj?.photo_url || '');
 
-                if (!brother_name || !sister_name) return alert('형제와 자매 이름을 모두 입력해 주세요.');
-                const res = await fetch('/api/etc/history', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        date,
-                        status,
-                        memo,
-                        brother_id: bObj ? bObj.id : '',
-                        brother_name,
-                        brother_info,
-                        brother_photo,
-                        sister_id: sObj ? sObj.id : '',
-                        sister_name,
-                        sister_info,
-                        sister_photo
-                    })
-                });
-                if (!res.ok) return alert('등록에 실패했습니다.');
-            }
+            if (!brother_name || !sister_name) return alert('형제와 자매 이름을 모두 입력해 주세요.');
+
+            const payload = {
+                date,
+                status,
+                memo,
+                brother_id: bObj ? bObj.id : '',
+                brother_name,
+                brother_info,
+                brother_photo,
+                sister_id: sObj ? sObj.id : '',
+                sister_name,
+                sister_info,
+                sister_photo
+            };
+
+            const res = await fetch(id ? `/api/etc/history/${id}` : '/api/etc/history', {
+                method: id ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) return alert(id ? '수정에 실패했습니다.' : '등록에 실패했습니다.');
             historyModal.classList.add('hidden');
             await loadOverview();
+            if (!youthModal.classList.contains('hidden')) {
+                const openYId = document.getElementById('youthFormId')?.value;
+                const openY = allYouth.find(x => x.id === openYId);
+                if (openY) openYouthModal(openY);
+            }
         });
     }
 
@@ -650,7 +676,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (delHistBtn) {
             if (!confirm('이 소개 이력을 삭제할까요?')) return;
             const res = await fetch(`/api/etc/history/${delHistBtn.dataset.id}`, { method: 'DELETE' });
-            if (res.ok) await loadOverview();
+            if (res.ok) {
+                await loadOverview();
+                if (!youthModal.classList.contains('hidden')) {
+                    const openYId = document.getElementById('youthFormId')?.value;
+                    const openY = allYouth.find(x => x.id === openYId);
+                    if (openY) openYouthModal(openY);
+                }
+            }
         }
     });
 
