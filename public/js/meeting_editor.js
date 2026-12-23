@@ -1542,11 +1542,15 @@ function bindEditorEvents() {
             }
             const tokens = q.split(/\s+/).filter(Boolean);
             let matched = tokens.length === 0
-                ? [...list].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 15)
+                ? [...list].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 20)
                 : list.filter(s => {
                     const hay = `${s.filename || ''} ${s.title || ''} ${s.coreTitle || ''} ${s.bible || ''} ${s.bibleBook || ''} ${s.categoryCode || ''} ${s.date || ''} ${(s.tags || []).join(' ')}`.toLowerCase();
                     return tokens.every(tk => hay.includes(tk));
-                }).slice(0, 20);
+                }).sort((a, b) => {
+                    const dateCmp = (b.date || '').localeCompare(a.date || '');
+                    if (dateCmp !== 0) return dateCmp;
+                    return (a.filename || '').localeCompare(b.filename || '', 'ko');
+                }).slice(0, 40);
 
             if (matched.length === 0) {
                 resultsEl.innerHTML = '<div class="p-3 text-xs text-slate-400 italic">일치하는 옵시디언 원고가 없습니다.</div>';
@@ -1554,16 +1558,21 @@ function bindEditorEvents() {
                 return;
             }
 
-            resultsEl.innerHTML = matched.map((s, idx) => `
+            resultsEl.innerHTML = matched.map((s, idx) => {
+                const displayTitle = s.coreTitle || s.title || '';
+                const showSubTitle = displayTitle && s.filename && !s.filename.includes(displayTitle);
+                return `
                 <button type="button" class="obs-sermon-item w-full text-left px-3 py-2 hover:bg-purple-50 dark:hover:bg-purple-950/30 border-b border-slate-100 dark:border-slate-800/80 last:border-b-0 transition cursor-pointer" data-idx="${idx}">
                     <div class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">${escObs(s.filename || s.title)}</div>
+                    ${showSubTitle ? `<div class="text-[11px] font-semibold text-purple-600 dark:text-purple-400 truncate mt-0.5">${escObs(displayTitle)}</div>` : ''}
                     <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
                         ${s.bible ? `<span class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-bold">📖 ${escObs(s.bible)}</span>` : ''}
                         ${s.date ? `<span>${escObs(s.date)}</span>` : ''}
                         ${s.categoryCode ? `<span class="uppercase font-black text-purple-600 dark:text-purple-400">${escObs(s.categoryCode)}</span>` : ''}
                     </div>
                 </button>
-            `).join('');
+            `;
+            }).join('');
             resultsEl.classList.remove('hidden');
             resultsEl._currentMatches = matched;
         }

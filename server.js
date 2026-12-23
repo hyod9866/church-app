@@ -6025,7 +6025,12 @@ function scanObsidianSermons() {
                 bible = parsedB.formatted;
             }
 
-            const title = fnParsed.coreTitle || base;
+            const fmTitleRaw = meta['설교제목'] || meta['설교 제목'] || meta['제목'] || meta['title'] || '';
+            const fmTitle = typeof fmTitleRaw === 'string'
+                ? fmTitleRaw.replace(/^["']|["']$/g, '').trim()
+                : '';
+            const title = fmTitle || fnParsed.coreTitle || base;
+            const coreTitle = fmTitle || fnParsed.coreTitle || title || base;
 
             // 3. 태그
             let tags = [];
@@ -6073,7 +6078,7 @@ function scanObsidianSermons() {
                     date: d,
                     yearMonth: d ? d.slice(0, 7) : fnParsed.yearMonth,
                     title: title || base,
-                    coreTitle: fnParsed.coreTitle || title || base,
+                    coreTitle: coreTitle || title || base,
                     bookNum: fnParsed.bookNum,
                     bibleBook: parsedB ? parsedB.book : fnParsed.bookName,
                     bible: bible || '',
