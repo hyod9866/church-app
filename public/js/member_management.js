@@ -535,11 +535,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const rateHtml = `<span class="${rateBadgeClass}" ${rateDetail}>${rateText}</span>`;
             
-            const addrHtml = m.address 
-                ? `<span class="member-map-trigger cursor-pointer hover:underline hover:text-blue-600 font-semibold flex items-center gap-1" data-address="${esc(m.address)}" title="${esc(m.address)}"><i class="fa-solid fa-map-location-dot text-rose-500 text-[10px]"></i> ${esc(m.address)}</span>` 
-                : '-';
-
-            return `<tr class="hover:bg-blue-50 border-b transition text-[13px] ${isEditSortMode ? 'bg-yellow-50' : ''}" data-id="${m.id}"><td class="p-2 text-center font-bold border-r ${isEditSortMode ? 'bg-yellow-100 text-yellow-700' : 'text-gray-400'}">${indexCol}</td><td class="p-2 text-center border-r"><span class="px-2 py-0.5 rounded-full border font-bold text-[11px] ${getDC(m.district)}">${esc(m.district || '-')}</span></td><td class="p-2 text-center font-bold text-gray-600 border-r">${getCI(m.category)}</td><td class="member-name-trigger p-2 text-center font-black text-blue-800 border-r cursor-pointer hover:underline" data-member-id="${m.id}">${esc(m.name || '')}${m.member_status === 'evangelism' ? '<span class="ml-1 align-middle text-[9px] font-black text-orange-700 bg-orange-100 border border-orange-200 px-1 py-0.5 rounded">전도대상</span>' : ''}</td><td class="p-2 text-center border-r text-gray-700 font-bold">${rateHtml}</td><td class="p-2 text-center border-r text-gray-700">${esc(m.birth_year || '-')}</td><td class="p-2 text-center border-r text-gray-700 font-bold">${calculateAge(m.birth_year)}</td><td class="p-2 text-center border-r text-gray-700">${esc(m.salvation_date || '-')}</td><td class="p-2 text-center border-r text-yellow-800 font-bold">${esc(m.position || '-')}</td><td class="p-2 text-center border-r text-green-800 font-bold">${(!m.church_service || m.church_service === '없음') ? '-' : esc(m.church_service)}</td><td class="p-2 border-r font-medium">${fHtml}</td><td class="p-2 text-center border-r text-gray-700 font-medium">${esc(m.phone || '-')}</td><td class="p-2 border-r text-gray-700 truncate min-w-[150px]" title="${esc(m.address || '')}">${addrHtml}</td><td class="p-2 text-gray-700 truncate min-w-[200px]" title="${esc(m.testimony || '')}">${esc(m.testimony || '-')}</td></tr>`;
+            return `<tr class="hover:bg-blue-50 border-b transition text-[13px] ${isEditSortMode ? 'bg-yellow-50' : ''}" data-id="${m.id}"><td class="p-2 text-center font-bold border-r ${isEditSortMode ? 'bg-yellow-100 text-yellow-700' : 'text-gray-400'}">${indexCol}</td><td class="p-2 text-center border-r"><span class="px-2 py-0.5 rounded-full border font-bold text-[11px] ${getDC(m.district)}">${esc(m.district || '-')}</span></td><td class="p-2 text-center font-bold text-gray-600 border-r">${getCI(m.category)}</td><td class="member-name-trigger p-2 text-center font-black text-blue-800 border-r cursor-pointer hover:underline" data-member-id="${m.id}">${esc(m.name || '')}${m.member_status === 'evangelism' ? '<span class="ml-1 align-middle text-[9px] font-black text-orange-700 bg-orange-100 border border-orange-200 px-1 py-0.5 rounded">전도대상</span>' : ''}</td><td class="p-2 text-center border-r text-gray-700 font-bold">${rateHtml}</td><td class="p-2 text-center border-r text-gray-700">${esc(m.birth_year || '-')}</td><td class="p-2 text-center border-r text-gray-700 font-bold">${calculateAge(m.birth_year)}</td><td class="p-2 text-center border-r text-gray-700">${esc(m.salvation_date || '-')}</td><td class="p-2 text-center border-r text-yellow-800 font-bold">${esc(m.position || '-')}</td><td class="p-2 text-center border-r text-green-800 font-bold">${(!m.church_service || m.church_service === '없음') ? '-' : esc(m.church_service)}</td><td class="p-2 border-r font-medium">${fHtml}</td><td class="p-2 text-gray-700 truncate min-w-[200px]" title="${esc(m.testimony || '')}">${esc(m.testimony || '-')}</td></tr>`;
         }).join('');
     }
 
@@ -551,14 +547,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 e.stopPropagation();
                 if (typeof moveMemberIndex === 'function') {
                     moveMemberIndex(Number(sortBtn.dataset.index), sortBtn.dataset.name || '');
-                }
-                return;
-            }
-            const mapTrigger = e.target.closest('.member-map-trigger');
-            if (mapTrigger) {
-                e.stopPropagation();
-                if (typeof window.triggerMapModal === 'function') {
-                    window.triggerMapModal(mapTrigger.dataset.address || '');
                 }
                 return;
             }
@@ -1006,8 +994,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (selectedCols.includes('position')) row['직분'] = m.position || '';
                 if (selectedCols.includes('church_service')) row['봉사'] = m.church_service && m.church_service !== '없음' ? m.church_service : '';
                 if (selectedCols.includes('family_relation')) row['가족관계'] = m.family_relation || '';
-                if (selectedCols.includes('phone')) row['연락처'] = m.phone || '';
-                if (selectedCols.includes('address')) row['주소'] = m.address || '';
                 if (selectedCols.includes('testimony')) row['메모(간증)'] = m.testimony || '';
                 return row;
             });
@@ -1106,12 +1092,12 @@ document.addEventListener('DOMContentLoaded', () => {
             const headers = [
                 '이름', '성별(형제/자매)', '생년', '구원일', '소속 교회', 
                 '교구명', '구역명', '소속회(대분류)', '직분', '봉사', 
-                '가족관계', '연락처', '주소', '메모'
+                '가족관계', '메모'
             ];
             const exampleRow = [
                 '홍길동', '형제', '1985', '2015-05-10', '서울중앙교회', 
                 '부곡교구', '2구역', '봉사회', '조장', '미디어봉사', 
-                '김영희(아내), 홍이동(자녀)', '010-1234-5678', '경기도 의왕시 ...', '일요일 오전 예배 참석'
+                '김영희(아내), 홍이동(자녀)', '일요일 오전 예배 참석'
             ];
 
             const ws1 = XLSX.utils.aoa_to_sheet([headers, exampleRow]);
@@ -1175,8 +1161,6 @@ document.addEventListener('DOMContentLoaded', () => {
                             category: String(r['소속회(대분류)'] || r['소속회'] || '').trim(),
                             position: String(r['직분'] || '').trim(),
                             church_service: String(r['봉사'] || '').trim(),
-                            phone: String(r['연락처'] || r['핸드폰번호'] || r['휴대폰번호'] || '').trim(),
-                            address: String(r['주소'] || '').trim(),
                             testimony: String(r['메모'] || r['메모(간증)'] || '').trim(),
                             family_relation_raw: String(r['가족관계'] || '').trim(),
                             status: 'active'

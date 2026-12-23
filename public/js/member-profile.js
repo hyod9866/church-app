@@ -118,13 +118,6 @@ window.renderMemberProfileHeader = function(member, family, calculatedPosArray, 
             ${esc(member.salvation_date || '-')}
         </span>
     </div>
-    <div class="col-span-2 md:col-span-2 bg-slate-50/50 p-4 rounded-xl border border-slate-100 flex flex-col gap-1">
-        <span class="text-slate-400 text-[10px] font-black uppercase tracking-wider">연락처</span>
-        <span class="font-bold text-slate-700 text-sm flex items-center gap-1.5">
-            <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.94.725l.548 2.2a1 1 0 01-.321.988l-1.305.98a10.582 10.582 0 004.872 4.872l.98-1.305a1 1 0 01.988-.321l2.2.548a1 1 0 01.725.94V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path></svg>
-            ${esc(member.phone || '-')}
-        </span>
-    </div>
     <div class="col-span-2 md:col-span-4 bg-slate-50/50 p-4 rounded-xl border border-slate-100 flex flex-col gap-1">
         <span class="text-slate-400 text-[10px] font-black uppercase tracking-wider">가족 관계 <span class="text-[9px] text-slate-400 font-normal ml-1">(이름을 누르면 프로필로 바로 전환됩니다)</span></span>
         <div class="flex flex-wrap gap-1.5 mt-1">
@@ -134,15 +127,6 @@ window.renderMemberProfileHeader = function(member, family, calculatedPosArray, 
     <div class="col-span-2 md:col-span-4 flex items-center gap-2 pt-2 pb-0.5">
         <span class="text-[10px] font-black uppercase tracking-wider text-slate-300">추가 정보</span>
         <div class="flex-1 h-px bg-slate-100"></div>
-    </div>
-    <div class="col-span-2 md:col-span-4 bg-slate-50/50 p-3 rounded-xl border border-slate-100 flex flex-col gap-1">
-        <span class="text-slate-400 text-[10px] font-black uppercase tracking-wider">주소</span>
-        <span class="font-bold text-slate-700 text-sm flex items-center gap-1.5">
-            <svg class="w-4 h-4 text-rose-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-            ${member.address
-                ? `<span class="profile-map-trigger truncate cursor-pointer hover:underline hover:text-blue-600 font-semibold" data-address="${esc(member.address)}" title="${esc(member.address)}">${esc(member.address)}</span>`
-                : '-'}
-        </span>
     </div>
     <div class="col-span-2 md:col-span-4 bg-blue-50/40 p-3 rounded-xl border border-blue-100/50 flex flex-col gap-1">
         <span class="text-blue-700 text-[10px] font-black uppercase tracking-wider">교회 봉사 내역</span>
@@ -232,59 +216,11 @@ window.saveTestimonyDirect = async function(id) {
     }
 };
 
-// ---- 주소 -> 길찾기 지도 모달 (member_management.js에만 있던 기능을 4곳 공통으로) ----
-// 각 HTML에 #mapModal 마크업이 있어야 동작한다. DOMContentLoaded 시 자동 초기화.
+// ---- 가족 이름 클릭 시 해당 성도 프로필로 바로 전환 ----
 document.addEventListener('DOMContentLoaded', function() {
-    const mapModal = document.getElementById('mapModal');
-    if (!mapModal) return; // 이 페이지에 지도 모달 마크업이 없으면 조용히 스킵
-
-    const mapModalAddress = document.getElementById('mapModalAddress');
-    const closeMapModal = document.getElementById('closeMapModal');
-    const closeMapModalBtn = document.getElementById('closeMapModalBtn');
-    const modalTmapLink = document.getElementById('modalTmapLink');
-    const modalKakaomapLink = document.getElementById('modalKakaomapLink');
-    const modalNavermapLink = document.getElementById('modalNavermapLink');
-    const modalCopyAddressBtn = document.getElementById('modalCopyAddressBtn');
-
-    window.triggerMapModal = function(addressText) {
-        if (!addressText) return;
-        mapModalAddress.textContent = addressText;
-        modalTmapLink.href = `tmap://search?name=${encodeURIComponent(addressText)}`;
-        modalKakaomapLink.href = `https://map.kakao.com/?q=${encodeURIComponent(addressText)}`;
-        modalNavermapLink.href = `https://map.naver.com/v5/search/${encodeURIComponent(addressText)}`;
-        mapModal.classList.remove('hidden');
-    };
-
-    function hideMapModal() {
-        mapModal.classList.add('hidden');
-    }
-
-    if (closeMapModal) closeMapModal.addEventListener('click', hideMapModal);
-    if (closeMapModalBtn) closeMapModalBtn.addEventListener('click', hideMapModal);
-    mapModal.addEventListener('click', (e) => {
-        if (e.target === mapModal) hideMapModal();
-    });
-
-    if (modalCopyAddressBtn) {
-        modalCopyAddressBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const addressText = mapModalAddress.textContent;
-            if (addressText) {
-                navigator.clipboard.writeText(addressText)
-                    .then(() => alert('주소가 복사되었습니다.'))
-                    .catch(err => console.error('복사 실패:', err));
-            }
-        });
-    }
-
     if (!window._profileDelegationBound) {
         window._profileDelegationBound = true;
         document.addEventListener('click', (e) => {
-            const mapTrigger = e.target.closest('.profile-map-trigger');
-            if (mapTrigger && typeof window.triggerMapModal === 'function') {
-                window.triggerMapModal(mapTrigger.dataset.address || '');
-                return;
-            }
             const famJump = e.target.closest('.profile-family-jump');
             if (famJump && typeof window.openMemberHistoryModal === 'function') {
                 window.openMemberHistoryModal(famJump.dataset.memberId);

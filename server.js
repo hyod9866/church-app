@@ -1532,8 +1532,6 @@ app.post('/api/members', async (req, res) => {
       bs: b.bs,
       district: b.district,
       salvation_date: b.salvation_date || null,
-      phone: b.phone,
-      address: b.address,
       family_relation: b.family_relation,
       testimony: b.testimony,
       position: b.position,
@@ -1655,8 +1653,6 @@ app.put('/api/members/:id', async (req, res) => {
       bs: b.bs,
       district: b.district,
       salvation_date: b.salvation_date || null,
-      phone: b.phone,
-      address: b.address,
       family_relation: b.family_relation,
       testimony: b.testimony,
       position: b.position,
@@ -3768,7 +3764,7 @@ app.delete('/api/members/:id', async (req, res) => {
 
 app.patch('/api/members/:id', async (req, res) => {
   const allowed = [
-    'testimony', 'visitation_note', 'phone', 'address', 'category', 'district',
+    'testimony', 'visitation_note', 'category', 'district',
     'status', 'member_status', 'salvation_date', 'position', 'church_service',
     'marital_status', 'family_relation'
   ];
@@ -7264,7 +7260,7 @@ async function executeAssistantTool(name, args, ctx) {
 
         let q = supabase
             .from('members')
-            .select('id, name, district, category, bs, position, member_status, status, church, parish, phone, birth_date')
+            .select('id, name, district, category, bs, position, member_status, status, church, parish, birth_date')
             .neq('name', ANONYMOUS_COUNSELING_NAME)
             .neq('status', 'inactive')
             .order('district', { ascending: true })
@@ -7345,7 +7341,7 @@ async function executeAssistantTool(name, args, ctx) {
 
         let q = supabase
             .from('members')
-            .select('id, name, church, parish, district, category, bs, position, church_service, status, member_status, birth_year, birth_date, family_id, family_relation, phone')
+            .select('id, name, church, parish, district, category, bs, position, church_service, status, member_status, birth_year, birth_date, family_id, family_relation')
             .neq('name', ANONYMOUS_COUNSELING_NAME);
 
         if (memberId) {
@@ -8643,7 +8639,7 @@ app.get('/api/etc/overview', async (req, res) => {
       fetchAllRows((from, to) =>
         supabase
           .from('members')
-          .select('id, name, bs, birth_year, church, parish, district, category, position, church_service, marital_status, salvation_date, phone, address, status, member_status')
+          .select('id, name, bs, birth_year, church, parish, district, category, position, church_service, marital_status, salvation_date, status, member_status')
           .eq('status', 'active')
           .eq('member_status', 'member')
           .neq('name', ANONYMOUS_COUNSELING_NAME)
@@ -8674,7 +8670,6 @@ app.get('/api/etc/overview', async (req, res) => {
           district: m.district || '',
           category: m.category || '',
           position: m.position || '',
-          phone: m.phone || '',
           salvation_year: meta.salvation_year || (m.salvation_date ? String(m.salvation_date).slice(0, 4) : ''),
           church_service: meta.church_service !== undefined ? meta.church_service : (m.church_service && m.church_service !== '없음' ? m.church_service : ''),
           job: meta.job || '',
@@ -8723,7 +8718,6 @@ app.post('/api/etc/youth', express.json({ limit: '2mb' }), async (req, res) => {
       church: String(b.church || '').trim(),
       parish: String(b.parish || '').trim(),
       district: String(b.district || '').trim(),
-      phone: String(b.phone || '').trim(),
       salvation_year: String(b.salvation_year || '').trim(),
       church_service: String(b.church_service || '').trim(),
       job: String(b.job || '').trim(),
@@ -8782,7 +8776,6 @@ app.put('/api/etc/youth/:id', express.json({ limit: '2mb' }), async (req, res) =
         ...(b.church !== undefined ? { church: String(b.church || '').trim() } : {}),
         ...(b.parish !== undefined ? { parish: String(b.parish || '').trim() } : {}),
         ...(b.district !== undefined ? { district: String(b.district || '').trim() } : {}),
-        ...(b.phone !== undefined ? { phone: String(b.phone || '').trim() } : {}),
         ...(b.salvation_year !== undefined ? { salvation_year: String(b.salvation_year || '').trim() } : {}),
         ...(b.church_service !== undefined ? { church_service: String(b.church_service || '').trim() } : {}),
         ...(b.job !== undefined ? { job: String(b.job || '').trim() } : {}),
